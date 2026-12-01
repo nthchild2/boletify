@@ -53,6 +53,9 @@ export default function PrivacidadPage() {
                 del evento correspondiente para fines de check-in y gestión del evento. No vendemos
                 datos personales a terceros. Utilizamos procesadores de pago (Stripe, Mercado Pago)
                 y servicios de correo (Resend) que actúan como encargados del tratamiento.
+                Contamos visitas con Vercel Web Analytics de forma agregada y sin cookies; a ese
+                servicio no se envían datos de tu cuenta, números de pedido ni enlaces de acceso a
+                tus boletos.
               </p>
             </div>
 
