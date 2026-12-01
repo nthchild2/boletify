@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getSql } from "../../../lib/sql";
+import { releaseStaleHoldsSafely } from "@boletify/api/checkout";
 import {
   Routes,
   deriveSaleStatus,
@@ -44,7 +45,7 @@ function parseTags(raw: any): string[] {
   }
 }
 
-async function fetchEvent(id: string): Promise<EventRecord | null> {
+async function fetchEvent(id: string, holdsReleased = false): Promise<EventRecord | null> {
   try {
     const sql = getSql();
     const isNumeric = /^\d+$/.test(id);
@@ -94,6 +95,12 @@ async function fetchEvent(id: string): Promise<EventRecord | null> {
     if (rows.length === 0) return null;
 
     const data: any = rows[0];
+
+    // Return tickets from expired checkout holds, then reload, so an event
+    // whose last tickets sat in abandoned checkouts doesn't stay "Agotado".
+    if (!holdsReleased && (await releaseStaleHoldsSafely(Number(data.id))) > 0) {
+      return fetchEvent(id, true);
+    }
     const tags = parseTags(data.genre_tags);
 
     const sale = deriveSaleStatus({

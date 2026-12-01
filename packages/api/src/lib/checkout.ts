@@ -28,11 +28,11 @@ import { calculateOrderAmounts, type OrderAmounts } from './fees';
 import { toDiscount } from './promo';
 import { INVALID_CODE_MESSAGE, claimPromoUse, findUsablePromo, releasePromoUse } from './promo-codes';
 import { generateOrderNumber, generateTicketNumber, signTicketQr } from './codes';
+import { HOLD_MINUTES, holdCutoff, holdExpiresAt, releaseHolds } from './holds';
 import { getStripe } from './stripe';
 import { sendOrderConfirmation } from './tickets';
 
-/** How long an unpaid card order keeps its tickets reserved. */
-export const HOLD_MINUTES = 30;
+export { HOLD_MINUTES };
 export const MAX_TICKETS_PER_ORDER = 10;
 /** Stripe's minimum card charge in Mexico (MXN 10.00). */
 export const MIN_CARD_CHARGE = 1000;
@@ -81,6 +81,10 @@ export type CheckoutEvent = {
 };
 
 export async function getCheckoutEvent(eventId: number): Promise<CheckoutEvent | null> {
+  // Return tickets from abandoned checkouts first, so expired holds never
+  // count as sold (otherwise nobody could start the checkout that frees them).
+  await releaseStaleHoldsSafely(eventId);
+
   const [event] = await db
     .select()
     .from(events)
@@ -169,38 +173,44 @@ async function expireOrder(orderId: number): Promise<boolean> {
 /**
  * Release tickets held by card orders that weren't paid within HOLD_MINUTES.
  * The PaymentIntent is cancelled first, so a buyer can't pay for an order
- * after its tickets went back on sale.
+ * after its tickets went back on sale. Idempotent and safe to run
+ * concurrently (see holds.ts).
  */
 export async function releaseStaleHolds(eventId?: number): Promise<number> {
-  const cutoff = new Date(Date.now() - HOLD_MINUTES * 60_000);
   const stale = await db
     .select({ id: orders.id, paymentIntentId: orders.paymentIntentId })
     .from(orders)
     .where(
       and(
         eq(orders.status, 'pending'),
-        lt(orders.createdAt, cutoff),
+        lt(orders.createdAt, holdCutoff()),
         eventId ? eq(orders.eventId, eventId) : undefined,
       ),
     )
+    .orderBy(orders.createdAt)
     .limit(50);
+  if (stale.length === 0) return 0;
 
-  let released = 0;
-  for (const order of stale) {
-    if (order.paymentIntentId) {
-      const stripe = getStripe();
-      try {
-        await stripe.paymentIntents.cancel(order.paymentIntentId);
-      } catch {
-        // Cancel fails if the payment already succeeded or is still processing.
-        const pi = await stripe.paymentIntents.retrieve(order.paymentIntentId);
-        if (pi.status === 'succeeded') await markOrderPaid(pi);
-        if (pi.status !== 'canceled') continue;
-      }
-    }
-    if (await expireOrder(order.id)) released++;
+  return releaseHolds(stale, {
+    cancelIntent: (id) => getStripe().paymentIntents.cancel(id),
+    retrieveIntent: (id) => getStripe().paymentIntents.retrieve(id),
+    markPaid: markOrderPaid,
+    expireOrder,
+    onError: (orderId, err) => console.error('[checkout] could not release hold', orderId, err),
+  });
+}
+
+/**
+ * releaseStaleHolds for read paths (event page, checkout page, events API).
+ * Never throws, so a Stripe or database hiccup can't take the page down.
+ */
+export async function releaseStaleHoldsSafely(eventId?: number): Promise<number> {
+  try {
+    return await releaseStaleHolds(eventId);
+  } catch (err) {
+    console.error('[checkout] releaseStaleHolds failed', err);
+    return 0;
   }
-  return released;
 }
 
 // ---------------------------------------------------------------------------
@@ -237,11 +247,7 @@ export async function createCheckout(input: CheckoutInput): Promise<CheckoutResu
     throw new CheckoutError('BAD_REQUEST', `Máximo ${MAX_TICKETS_PER_ORDER} boletos por compra.`);
   }
 
-  // Return tickets from abandoned checkouts for this event before checking stock.
-  await releaseStaleHolds(input.eventId).catch((err) => {
-    console.error('[checkout] releaseStaleHolds failed', err);
-  });
-
+  // getCheckoutEvent returns tickets from abandoned checkouts before we check stock.
   const event = await getCheckoutEvent(input.eventId);
   if (!event) throw new CheckoutError('NOT_FOUND', 'Este evento no está disponible.');
 
@@ -359,7 +365,7 @@ export async function createCheckout(input: CheckoutInput): Promise<CheckoutResu
       orderNumber,
       clientSecret: intent.client_secret,
       amounts,
-      holdExpiresAt: new Date(order.createdAt.getTime() + HOLD_MINUTES * 60_000),
+      holdExpiresAt: holdExpiresAt(order.createdAt),
     };
   } catch (err) {
     // Give the tickets back if anything after the reservation failed.
