@@ -3,7 +3,7 @@
 **Epic:** Authentication
 **Ticket ID:** AUTH-002
 **Type:** feature
-**Status:** ⬜ Not Started
+**Status:** 🟡 In Progress
 
 ---
 
@@ -17,13 +17,25 @@ Phase 2 refs: B3 (guest checkout), B9 (My Tickets page), Phase 4 § 7.4 (guest c
 
 ## Acceptance Criteria
 
-- [ ] **AC1:** After guest checkout, buyer receives an email with a magic link: `boletify.com/auth/magic-link?token=<one_time_token>`
-- [ ] **AC2:** Clicking the magic link validates the token server-side. If valid and unused, creates a temporary session scoped to the buyer's own tickets only.
-- [ ] **AC3:** The temporary session grants read-only access to the buyer's tickets (My Tickets page). No password set, no full account created.
-- [ ] **AC4:** The magic link token is single-use. After first click, it is invalidated.
-- [ ] **AC5:** If the buyer later creates an account with the same email, their existing guest orders are linked to the new account.
-- [ ] **AC6:** Magic link tokens expire after 7 days.
+- [x] **AC1:** After guest checkout, buyer receives an email with a magic link: `boletify.com/auth/magic-link?token=<one_time_token>` — _Built as: the order confirmation email links to that order's tickets with a signed key (`/tickets/<orderNumber>?k=…`); the one-time link (`/tickets/acceso?token=…`) is emailed when the buyer asks for it on `/tickets`_
+- [x] **AC2:** Clicking the magic link validates the token server-side. If valid and unused, creates a temporary session scoped to the buyer's own tickets only. — _Built as: the link opens a confirm page that POSTs to `/api/tickets/access` (so mail scanners can't use up the token), which sets a signed HttpOnly cookie holding the email; no DB session_
+- [x] **AC3:** The temporary session grants read-only access to the buyer's tickets (My Tickets page). No password set, no full account created.
+- [x] **AC4:** The magic link token is single-use. After first click, it is invalidated.
+- [x] **AC5:** If the buyer later creates an account with the same email, their existing guest orders are linked to the new account. — _Built as: orders aren't re-linked; a signed-in user sees every paid order whose buyer email matches their account email_
+- [x] **AC6:** Magic link tokens expire after 7 days. — _Built as: links expire after 30 minutes (max 3 active per email); the guest cookie lasts 30 days_
 - [ ] **AC7:** My Tickets page is accessible via magic link session on both web and mobile.
+
+---
+
+## Implementation Status (2026-11-30)
+
+- **Built in:** `a30aa10` Deliver tickets: confirmation email, Mis boletos and QR viewer
+- **Code:** `packages/api/src/lib/tickets.ts`, `packages/api/src/emails/ticket-access.tsx`, `apps/web/lib/ticket-session.ts`, `apps/web/app/api/tickets/access/route.ts`, `apps/web/app/api/tickets/access/request/route.ts`, `apps/web/app/api/tickets/access/logout/route.ts`, `apps/web/app/tickets/acceso/page.tsx`, `apps/web/app/tickets/page.tsx`, `apps/web/app/tickets/access-request-form.tsx`
+- **Differs from plan:**
+  - No `magic_link_tokens` table: tokens are stored as SHA-256 hashes in `verification_tokens` (identifier `tickets:<email>`).
+  - Plain Next.js API routes, not tRPC `sendMagicLink` / `validateMagicLink`. The landing page is `/tickets/acceso`, not `/auth/magic-link`.
+  - The request form answers the same way whether or not the email has orders, so it can't reveal who bought tickets.
+- **Left to do:** Mobile: no magic-link deep link, and the native tickets tab needs sign-in. No "Crear cuenta" action for guests. Sign-up doesn't verify email, so anyone who registers with a buyer's address sees that buyer's tickets.
 
 ---
 
@@ -56,9 +68,9 @@ Token record: { token, email, expiresAt, usedAt (null until used) }
 - Sent via Resend (see NTF-001 for Resend setup)
 
 ### Packages Touched
-- [ ] `@boletify/api` — `authRouter`, `orderRouter.getByEmail`
+- [x] `@boletify/api` — `authRouter`, `orderRouter.getByEmail` — _Built as: `packages/api/src/lib/tickets.ts` (no router changes)_
 - [ ] `@boletify/db` — new `magic_link_tokens` table + migration
-- [ ] `apps/web` — magic link page at `(auth)/auth/magic-link/page.tsx`
+- [x] `apps/web` — magic link page at `(auth)/auth/magic-link/page.tsx` — _Built as: `apps/web/app/tickets/acceso/page.tsx`_
 - [ ] `apps/mobile` — magic link deep link handler
 - [ ] `@boletify/screens` — My Tickets screen (already exists, needs magic link session support)
 

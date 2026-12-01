@@ -1,7 +1,7 @@
 # Epic: Payments
 
 **Epic ID:** PAY
-**Status:** ⬜ Not Started
+**Status:** 🟡 In Progress
 
 ---
 
@@ -17,10 +17,21 @@ Phase 2 refs: B5 (card), B6 (OXXO), B7 (Mercado Pago), P1 (fee calculation), P2 
 
 | Ticket ID | Title | Status |
 |-----------|-------|--------|
-| PAY-001 | Stripe Card Payment Flow | TODO |
-| PAY-002 | Stripe Webhooks | TODO |
-| PAY-003 | OXXO Async Payment (72h hold) | TODO |
-| PAY-004 | Mercado Pago Checkout | TODO |
+| PAY-001 | Stripe Card Payment Flow | ✅ Done |
+| PAY-002 | Stripe Webhooks | 🟡 In Progress |
+| PAY-003 | OXXO Async Payment (72h hold) | ⬜ Not Started |
+| PAY-004 | Mercado Pago Checkout | ⬜ Not Started |
+
+---
+
+## Current State (2026-11-30)
+
+- Card payments work end to end on the web: `/checkout/[eventId]` (Stripe Payment Element, guest name + email, promo codes) → tRPC `orders.createCheckout` → `/api/webhooks/stripe` → `/order/[orderNumber]` with QR codes. Logic is in `packages/api/src/lib/checkout.ts`.
+- Fees are computed once in `packages/api/src/lib/fees.ts` (5% + MXN 10 per ticket, flat part waived at MXN 100 or less) and shared by the form and the server. No OXXO fee yet.
+- Inventory is reserved at checkout start with an atomic `UPDATE ... WHERE sold + n <= quantity` (no `SELECT ... FOR UPDATE`; the Neon HTTP driver has no interactive transactions). Unpaid card orders hold tickets for 30 minutes; stale holds are only released when the next checkout for that event starts.
+- The webhook handles `payment_intent.succeeded`, `.payment_failed` and `.canceled`. No refunds (`charge.refunded`) and no Stripe Connect: money stays on the platform account, with `transfer_group` = order number.
+- The native app has no payment UI; its buy button opens the web checkout.
+- Not started: OXXO (PAY-003), Mercado Pago (PAY-004) and any cron (there's no `vercel.json`). Public pages (`/ayuda`, `/terminos`, `/precios`, organiser signup) already promise OXXO and Mercado Pago.
 
 ---
 
@@ -35,13 +46,13 @@ LOW_PRICE_THRESHOLD = 10000    // MXN 100.00 — flat fee waived at or below thi
 OXXO_CONVENIENCE_FEE = 1300   // ~MXN 13.00 in cents (passed to buyer)
 ```
 
-Fee calculation logic must be implemented once (in `@boletify/shared` or `@boletify/api`) and reused by checkout screens in both apps.
+Fee calculation logic must be implemented once (in `@boletify/shared` or `@boletify/api`) and reused by checkout screens in both apps. _(Built in `packages/api/src/lib/fees.ts`; there's no `@boletify/shared`. `OXXO_CONVENIENCE_FEE` isn't implemented yet.)_
 
 ### Inventory Management (Phase 4 § 4.3)
 
 - `TicketTier.sold` incremented atomically on order creation
 - Decremented on OXXO expiry / refund
-- Use Postgres `SELECT ... FOR UPDATE` for concurrent purchase safety
+- Use Postgres `SELECT ... FOR UPDATE` for concurrent purchase safety _(built as an atomic conditional UPDATE instead; see Current State)_
 - OXXO: hold inventory for 72h; cron job releases on expiry
 
 ### Payment Status Flow
@@ -70,12 +81,11 @@ order.create (hold inventory)
 
 ## Dependencies
 
-- `@boletify/api` — `paymentRouter`, `orderRouter` stubs exist but need implementation
+- `@boletify/api` — `ordersRouter` (`packages/api/src/routers/orders.ts`) and `packages/api/src/lib/{checkout,stripe,fees}.ts`; there's no `paymentRouter`
 - `@boletify/db` — `orders`, `payments`, `ticketTiers` tables
-- `@boletify/screens` — checkout screen exists; payment method selection UI needs wiring
-- `@boletify/features` — `useCheckout` hook needs payment mutation hooks
-- Vercel Cron (webhook `/api/cron/oxxo-expiry`)
-- `.env`: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_WEBHOOK_SECRET`
+- `apps/web/app/checkout/[eventId]/` — checkout page, card only, no payment method picker yet (`@boletify/screens` and `@boletify/features` don't exist; the form calls tRPC hooks directly)
+- Vercel Cron for `/api/cron/oxxo-expiry` (not set up; no `vercel.json` yet)
+- `.env`: `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET` (in `.env.example`); `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_WEBHOOK_SECRET` planned for PAY-004
 
 ---
 

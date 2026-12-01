@@ -7,22 +7,6 @@
 
 ---
 
-## Implementation Summary
-
-Both web and mobile Google OAuth are fully implemented.
-
-### Mobile (Primary Implementation)
-- **Frontend**: `@boletify/screens/src/auth/LoginScreen.tsx` + `RegisterScreen.tsx` wired to `@boletify/mobile/lib/google-auth.ts` (Expo AuthSession with PKCE)
-- **Backend**: `authRouter.googleExchange` in `packages/api/src/routers/auth.ts` validates Google ID token, creates/links user account, returns Bearer session token
-- **Flow**: Mobile uses `expo-auth-session` → gets Google ID token → exchanges at backend → receives session token stored in SecureStore
-
-### Web (NextAuth)
-- **Config**: Already configured in `apps/web/lib/auth.ts` with Google provider
-- **Forms**: Use NextAuth `signIn('google')` redirect
-- **Backend**: Same `authRouter.googleExchange` handles token validation (for OAuth-based web auth)
-
----
-
 ## Description
 
 Add Google OAuth as a sign-in option for buyers and organisers. Users can link their Google account for faster registration and login without a password.
@@ -41,6 +25,12 @@ Phase 2 refs: B4 (Google OAuth), Phase 4 § 7.1 (Auth provider table).
 - [ ] **AC6:** Google OAuth is available for both buyer and organiser registration flows.
 - [ ] **AC7:** Web uses Auth.js Google provider (already configured in ADR-006).
 - [ ] **AC8:** Mobile uses `expo-auth-session` with Google provider.
+
+---
+
+## Implementation Status (2026-11-30)
+
+Nothing built yet. `apps/web/lib/auth.ts` has only the Credentials provider, `expo-auth-session` isn't installed, and there's no `googleExchange` procedure. The schema has the Auth.js `accounts` table but no `users.googleId`, and `users.password_hash` is `NOT NULL`, so Google-only users can't be stored yet.
 
 ---
 

@@ -3,7 +3,7 @@
 **Epic:** Payments
 **Ticket ID:** PAY-003
 **Type:** feature
-**Status:** TODO
+**Status:** ⬜ Not Started
 
 ---
 
@@ -27,6 +27,12 @@ Phase 2 refs: B6 (OXXO payment), Phase 4 § 8.2 (OXXO payment flow), § 8.4 (OXX
 - [ ] **AC6:** On OXXO payment confirmation (webhook `payment_intent.succeeded`), tickets are generated and the buyer receives a confirmation email with QR tickets (see NTF-003).
 - [ ] **AC7:** On OXXO expiry, the buyer receives an "expiry" email (see NTF-002).
 - [ ] **AC8:** The OXXO convenience fee (MXN 13) is displayed and added to the buyer's total when OXXO is selected.
+
+---
+
+## Implementation Status (2026-11-30)
+
+Nothing built yet. Checkout is card-only (`allowed_payment_method_types: ['card']` in `packages/api/src/lib/checkout.ts`), though `orders` already has `oxxo_fee`, `oxxo_reference` and `oxxo_expires_at` columns and the card hold/release code there (`expireOrder`, `releaseStaleHolds`) is a natural base for the 72h hold. There's no `vercel.json` or cron route yet.
 
 ---
 

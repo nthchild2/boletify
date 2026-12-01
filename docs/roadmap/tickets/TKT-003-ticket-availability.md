@@ -3,7 +3,7 @@
 **Epic:** Tickets
 **Ticket ID:** TKT-003
 **Type:** feature
-**Status:** TODO
+**Status:** 🟡 In Progress
 
 ---
 
@@ -18,11 +18,24 @@ Phase 2 refs: B2 (ticket selection & cart), § 8.1 (inventory management).
 ## Acceptance Criteria
 
 - [ ] **AC1:** The event detail page shows real-time availability per tier: "25 de 100 disponibles" with a visual progress bar.
-- [ ] **AC2:** During checkout, availability is re-checked before payment is initiated. If a tier sells out mid-checkout, the buyer sees "Este tipo de boleto se agotó" and must adjust their cart.
-- [ ] **AC3:** Sold-out tiers are visually marked and not selectable. The "Get Tickets" CTA is disabled for sold-out events.
-- [ ] **AC4:** Availability data is cached for no more than 5 seconds to balance freshness with database load.
-- [ ] **AC5:** Admin/ organiser viewing their own event sees all tiers regardless of sold-out status.
-- [ ] **AC6:** The availability check query is efficient: single query per event, no N+1.
+- [x] **AC2:** During checkout, availability is re-checked before payment is initiated. If a tier sells out mid-checkout, the buyer sees "Este tipo de boleto se agotó" and must adjust their cart. — _Built as: `createCheckout` re-checks stock and reserves it atomically; the buyer sees "Solo quedan N boletos de X" or "Se acaban de agotar los boletos de X"_
+- [x] **AC3:** Sold-out tiers are visually marked and not selectable. The "Get Tickets" CTA is disabled for sold-out events. — _Built as: checkout marks tiers AGOTADO / NO DISPONIBLE and disables their stepper; the event page shows a disabled "Agotado" button (native: "Venta no disponible")_
+- [x] **AC4:** Availability data is cached for no more than 5 seconds to balance freshness with database load. — _Built as: no cache at all; the event and checkout pages read the DB on every request_
+- [x] **AC5:** Admin/ organiser viewing their own event sees all tiers regardless of sold-out status. — _Built as: the organiser's Ventas tab on `/org/events/[id]` lists every tier with sold / quantity and a bar (ORG-002)_
+- [x] **AC6:** The availability check query is efficient: single query per event, no N+1. — _Built as: one aggregated query on the event page; checkout does one query for the event and one for its tiers_
+
+---
+
+## Implementation Status (2026-11-30)
+
+- **Built in:** `c5e533c` Add Stripe card checkout with ticket holds and QR tickets (sale-status badges predate it)
+- **Code:** `packages/api/src/lib/checkout.ts` (`getCheckoutEvent`, `reserveTier`), `packages/routes/src/sale-status.ts`, `apps/web/app/events/[id]/page.tsx`, `apps/web/app/checkout/[eventId]/checkout-form.tsx`, `apps/native/app/event/[id].tsx`
+- **Differs from plan:**
+  - No `ticketRouter.getAvailability`; availability comes from `getCheckoutEvent()` and the event page's own SQL.
+  - Stock is reserved when checkout starts with a conditional `UPDATE ... WHERE sold + n <= quantity` (the Neon HTTP driver has no interactive transactions), so a paid order can't be oversold and the post-payment refund case doesn't arise.
+  - Unpaid holds count as sold. Stale holds (over 30 min) are only swept when someone starts a checkout for that event, so an event whose last tickets sit in abandoned holds shows "Agotado" and nobody can start the checkout that would free them.
+  - Low stock shows as an event-level "ÚLTIMOS" badge (under 10% or under 20 left), not "¡Solo 5 boletos restantes!".
+- **Left to do:** Per-tier "N de M disponibles" with a progress bar on the public event page (AC1). Sweep stale holds on a schedule or when the event/checkout page loads.
 
 ---
 
@@ -35,7 +48,7 @@ Phase 2 refs: B2 (ticket selection & cart), § 8.1 (inventory management).
 ## Technical Notes
 
 ### API Changes
-- `packages/api/src/routers/ticket.ts` — `getAvailability` query (already stubbed; needs full implementation)
+- `packages/api/src/routers/ticket.ts` — `getAvailability` query (already stubbed; needs full implementation) _(no ticket router exists; see Implementation Status)_
 - Add cache headers: `Cache-Control: s-maxage=5, stale-while-revalidate=10`
 
 ### Query

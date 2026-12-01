@@ -53,7 +53,16 @@ Current pain points with Tailwind:
 - [ ] **AC1:** Review each option with pros/cons
 - [ ] **AC2:** Evaluate React Native compatibility
 - [ ] **AC3:** Assess migration effort from current Tailwind
-- [ ] **AC4:** Provide recommendation with implementation plan
+- [x] **AC4:** Provide recommendation with implementation plan — _Built as: the decision (Option B) is recorded in the Status line and was implemented directly, without a written plan_
+
+---
+
+## Implementation Status (2026-11-30)
+
+- **Built in:** `10d0058` Native theming & event UI refactor; `27ec885` Add native auth, stable theme, and UI tweaks
+- **Code:** `tailwind.config.js`, `apps/web/styles/global.css`, `apps/native/tailwind.css`, `packages/ui/src/theme.ts`
+- **Differs from plan:** Option B was chosen without the written comparison (the checklist below is still empty). Colours are CSS variables per theme (light/dark via a `.dark` class), exposed as Tailwind colours like `bg-bg` and `text-fg`; NativeWind reads the same variables on native.
+- **Left to do:** Nothing (closed by decision).
 
 ---
 

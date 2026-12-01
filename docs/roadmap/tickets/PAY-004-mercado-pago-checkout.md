@@ -3,7 +3,7 @@
 **Epic:** Payments
 **Ticket ID:** PAY-004
 **Type:** feature
-**Status:** TODO
+**Status:** ⬜ Not Started
 
 ---
 
@@ -24,6 +24,12 @@ Phase 2 refs: B7 (Mercado Pago payment), Phase 4 § 8.3 (MP integration).
 - [ ] **AC5:** If buyer closes Mercado Pago without paying, they are redirected to the pending page and can retry.
 - [ ] **AC6:** The service fee display and total calculation follow the same rules as Stripe payments.
 - [ ] **AC7:** Mercado Pago payment method is available in both web and mobile checkout flows.
+
+---
+
+## Implementation Status (2026-11-30)
+
+Nothing built yet: no Mercado Pago SDK, routes or env vars. `orders` already has `mercadopagoPreference_id` and `mercadopago_payment_id` columns from the initial schema (note the odd first column name).
 
 ---
 

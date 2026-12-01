@@ -23,9 +23,20 @@ This epic must be completed before feature epics (AUTH, EVENTS, PAYMENTS, etc.) 
 | INFRA-004 | Design Tokens & UI Package | ✅ Done | - |
 | INFRA-005 | UI Component Library Expansion | ✅ Done | INFRA-004 |
 | INFRA-006 | Buyer App Shell & Navigation | 🟡 In Progress | INFRA-005 |
-| INFRA-007 | Organiser App Shell & Navigation | ✅ Done | INFRA-005 |
+| INFRA-007 | Organiser App Shell & Navigation | 🟡 In Progress | INFRA-005 |
 | INFRA-008 | Explore CSS Alternatives to Tailwind | ✅ Closed | INFRA-004 |
 | NAV-001 | Navigation Strategy Decision | ✅ Done | - |
+
+---
+
+## Current State (2026-11-30)
+
+- **Database:** Drizzle schema + Neon client in `packages/db` (11 tables, one generated migration). Env var is `BOLETIFY_DATABASE_URL`.
+- **Auth:** Auth.js v5 (Credentials, JWT, 30 days) for web in `apps/web/lib/auth.ts` and `apps/web/middleware.ts`; HMAC-signed Bearer tokens for native from `apps/web/app/api/auth/`.
+- **API:** tRPC in `packages/api` (`auth`, `events`, `orders`, `sales`, `organiser`, `promoCodes`), used by the web app, with business logic in `packages/api/src/lib/`. Native, the Stripe webhook, check-in, CSV export and ticket access use plain Next.js routes under `apps/web/app/api/`.
+- **Design system:** semantic CSS variables + root `tailwind.config.js` (INFRA-008). Components in `@repo/ui` (`packages/ui`) are used mostly by native; web pages mostly use `apps/web/components/brutal-glass.tsx`.
+- **Navigation:** Next.js App Router and Expo Router, kept separate (NAV-001); shared paths in `@boletify/routes`.
+- **Left:** buyer deep links and web/native path parity (INFRA-006); an `/org/orders` page (the sidebar already links to it), Analytics nav, and an organiser-role check on `/org/*` (INFRA-007).
 
 ---
 
@@ -61,21 +72,24 @@ This epic must be completed before feature epics (AUTH, EVENTS, PAYMENTS, etc.) 
 - **Rationale:** Tech doc ADR-002
 
 ### Design System
-- **Tokens:** `@boletify/tokens` — design tokens (colors, spacing, typography)
-- **UI:** `@boletify/ui` — shared components (Button, Input, etc.)
+- **Tokens:** semantic CSS variables (`apps/web/styles/global.css`, `apps/native/tailwind.css`) mapped in the root `tailwind.config.js`; JS palette in `packages/ui/src/theme.ts`. There is no `@boletify/tokens` package.
+- **UI:** `@repo/ui` (`packages/ui`) — shared components (Button, Input, etc.)
 - **Styling:** Tailwind CSS + NativeWind for cross-platform
 
 ---
 
-## Package Structure (Current)
+## Package Structure (Current, 2026-11-30)
 
 ```
+apps/
+├── web/                 # Next.js 16 app (also hosts the API: tRPC + REST routes)
+└── native/              # Expo app (Expo Router + NativeWind)
 packages/
-├── ui/              # Shared UI components (@boletify/ui)
-├── db/              # Drizzle schema + Neon client
-├── api/             # tRPC routers + validators + password utils (CONSOLIDATED)
-├── auth/            # DELETED - consolidated into @boletify/api
-└── shared/          # DELETED - consolidated into @boletify/api
+├── api/                 # @boletify/api — tRPC routers, business logic (src/lib), email templates, validators, password utils
+├── db/                  # @boletify/db — Drizzle schema, Neon client, migrations
+├── routes/              # @boletify/routes — shared paths, sale-status and event-time helpers
+├── ui/                  # @repo/ui — shared components (native + .web.tsx) and theme palette
+└── typescript-config/   # @repo/typescript-config
 ```
 
 > **Note (2026-04-17):** `@boletify/auth` and `@boletify/shared` were consolidated into `@boletify/api` per Option A decision. This simplifies the package structure — validators, password helpers, and tRPC routers are now in one package.

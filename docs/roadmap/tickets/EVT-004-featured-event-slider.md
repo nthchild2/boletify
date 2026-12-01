@@ -3,7 +3,7 @@
 **Epic:** Events
 **Ticket ID:** EVT-004
 **Type:** feature
-**Status:** TODO
+**Status:** 🟡 In Progress
 
 ---
 
@@ -17,13 +17,24 @@ Phase 2 refs: S2 (home discovery feed), S3 (search + genre filters).
 
 ## Acceptance Criteria
 
-- [ ] **AC1:** Home screen displays a horizontally swipeable slider of featured events (minimum 2, max 10)
-- [ ] **AC2:** Slider supports touch swipe, mouse drag, and arrow key navigation
-- [ ] **AC3:** Active slide indicator shows current position (dots or fraction)
-- [ ] **AC4:** Auto-advance to next slide after 5 seconds of inactivity (configurable)
-- [ ] **AC5:** Clicking a featured event navigates to the event detail page
-- [ ] **AC6:** Slider is responsive and works on mobile viewports (single slide visible)
+- [x] **AC1:** Home screen displays a horizontally swipeable slider of featured events (minimum 2, max 10) — _Built as: the first 5 events from `/api/events` (latest start date first), no curation; works with 1 slide_
+- [x] **AC2:** Slider supports touch swipe, mouse drag, and arrow key navigation
+- [x] **AC3:** Active slide indicator shows current position (dots or fraction) — _Built as: dots plus a "01 / 05" counter_
+- [x] **AC4:** Auto-advance to next slide after 5 seconds of inactivity (configurable) — _Built as: every 7 s by default (`autoAdvanceMs` prop), paused on hover, focus, drag and reduced motion_
+- [x] **AC5:** Clicking a featured event navigates to the event detail page — _Built as: a "Ver detalles" button per slide, not the whole slide_
+- [x] **AC6:** Slider is responsive and works on mobile viewports (single slide visible)
 - [ ] **AC7:** Empty state shows a fallback promoted event if fewer than 2 featured events exist
+
+---
+
+## Implementation Status (2026-11-30)
+
+- **Built in:** `10d0058` Native theming & event UI refactor (2026-05-23)
+- **Code:** `apps/web/components/featured-slider.tsx`, `apps/web/app/page.tsx` (`FEATURED_COUNT = 5`)
+- **Differs from plan:**
+  - No `featuredRank` column and no `events.getFeatured` procedure. The home page fetches `/api/events` (published, cancelled and ended events, latest start date first) and takes the first 5: the events furthest in the future, cancelled ones included, and past ones when fewer than 5 are upcoming.
+  - No `@boletify/screens` package; the slider lives in `apps/web`.
+- **Left to do:** fallback promoted event when there are fewer than 2 (AC7; one event shows alone without controls, zero shows a "Próximamente" hero); admin curation / ranking.
 
 ---
 

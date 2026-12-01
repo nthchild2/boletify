@@ -3,7 +3,7 @@
 **Epic:** Notifications
 **Ticket ID:** NTF-002
 **Type:** feature
-**Status:** TODO
+**Status:** ⬜ Not Started
 
 ---
 
@@ -20,6 +20,12 @@ Phase 2 refs: C2 (OXXO reference), C3 (OXXO confirmed), C4 (OXXO expiry), Phase 
 - [ ] **AC2:** **OXXO Reference Email** (E-02): Sent immediately after OXXO PaymentIntent is created. Includes: event name, date/time, venue, ticket tier(s), barcode image, reference number (large, readable font), "Tienes 72 horas para pagar," instructions, link to view pending order.
 - [ ] **AC3:** **OXXO Confirmed Email** (E-03): Sent when OXXO webhook fires (payment approved). Same layout as NTF-001 but with "¡Tu pago fue confirmado!" header and QR codes.
 - [ ] **AC4:** **OXXO Expiry Email** (E-04): Sent when cron job detects expired OXXO payment. Includes: apology message, event name + date, "Tus boletos fueron liberados para otros asistentes," link to re-purchase if event isn't sold out.
+
+---
+
+## Implementation Status (2026-11-30)
+
+Nothing built yet. Blocked on PAY-003: checkout is card-only, so there are no OXXO orders to email about. New templates would go in `packages/api/src/emails/` next to `order-confirmation.tsx`.
 
 ---
 

@@ -3,7 +3,7 @@
 **Epic:** Payments
 **Ticket ID:** PAY-002
 **Type:** feature
-**Status:** TODO
+**Status:** 🟡 In Progress
 
 ---
 
@@ -17,13 +17,26 @@ Phase 4 refs: § 5.2 (webhook API), § 8.2 (webhook security), § 8.3 (OXXO webh
 
 ## Acceptance Criteria
 
-- [ ] **AC1:** `/api/webhooks/stripe` endpoint receives POST requests, verifies Stripe signature using `stripe.webhooks.constructEvent()`, and rejects requests with invalid signatures (returns 400).
-- [ ] **AC2:** On `payment_intent.succeeded`: find order by `metadata.orderId`, set `Order.status = 'confirmed'`, generate QR tickets, send confirmation email.
-- [ ] **AC3:** On `payment_intent.payment_failed`: log the failure, notify buyer (optional), keep order in `pending` state for retry.
+- [x] **AC1:** `/api/webhooks/stripe` endpoint receives POST requests, verifies Stripe signature using `stripe.webhooks.constructEvent()`, and rejects requests with invalid signatures (returns 400).
+- [x] **AC2:** On `payment_intent.succeeded`: find order by `metadata.orderId`, set `Order.status = 'confirmed'`, generate QR tickets, send confirmation email. — _Built as: `markOrderPaid` sets `orders.status = 'paid'` and flips the order's tickets `pending` → `valid` (QR codes are signed at checkout), then sends the email_
+- [x] **AC3:** On `payment_intent.payment_failed`: log the failure, notify buyer (optional), keep order in `pending` state for retry. — _Built as: a `failed` row in `payments` with Stripe's error message; no buyer email_
 - [ ] **AC4:** On `charge.refunded`: set `Order.status = 'refunded'`, cancel tickets (`status = 'cancelled'`), decrement `TicketTier.sold` to release inventory.
 - [ ] **AC5:** On `account.updated` (Stripe Connect): sync organiser's `payoutReady` status from Stripe Connect onboarding state.
-- [ ] **AC6:** All webhook handlers are idempotent: re-processing the same event produces the same result (check `Payment.stripePaymentIntentId` before processing).
+- [x] **AC6:** All webhook handlers are idempotent: re-processing the same event produces the same result (check `Payment.stripePaymentIntentId` before processing). — _Built as: conditional updates (`WHERE status = 'pending'`) plus a check on `payments.provider_payment_id` + status; only the call that flips the order to paid sends the email_
 - [ ] **AC7:** Mercado Pago webhook (`/api/webhooks/mercadopago`) also uses HMAC signature verification and is handled in a separate route.
+
+---
+
+## Implementation Status (2026-11-30)
+
+- **Built in:** `c5e533c` Add Stripe card checkout with ticket holds and QR tickets
+- **Code:** `apps/web/app/api/webhooks/stripe/route.ts`, `packages/api/src/lib/checkout.ts` (`markOrderPaid`, `recordPaymentFailed`, `handleIntentCanceled`)
+- **Differs from plan:**
+  - Handles `payment_intent.succeeded`, `payment_intent.payment_failed` and `payment_intent.canceled` (expires the order and releases its tickets). Other events get a 200 and are ignored; handler errors return 500 so Stripe retries.
+  - The order page (`/order/[orderNumber]`) also calls `markOrderPaid` if the webhook hasn't arrived yet.
+  - A payment that succeeds for an already expired/cancelled order is refunded automatically.
+  - Logic lives in `packages/api/src/lib/checkout.ts`, not in `paymentRouter` / `orderRouter`.
+- **Left to do:** `charge.refunded` (AC4), `account.updated` (AC5, needs Stripe Connect), Mercado Pago webhook (AC7, see PAY-004), `payout.paid` / `payout.failed` (NTF-004).
 
 ---
 
@@ -90,14 +103,14 @@ if (existingPayment && existingPayment.status === 'completed') {
 - `payments.status` — track payment status transitions
 
 ### Environment Variables
-- [ ] `STRIPE_WEBHOOK_SECRET` — Webhook signing secret from Stripe Dashboard
+- [x] `STRIPE_WEBHOOK_SECRET` — Webhook signing secret from Stripe Dashboard
 
 ### Packages Touched
 - [ ] `apps/web` — `/api/webhooks/stripe/route.ts`, `/api/webhooks/mercadopago/route.ts`
 - [ ] `@boletify/api` — `paymentRouter`, `orderRouter` called from webhook handlers
-- [ ] `@boletify/db` — payment and order status updates
+- [x] `@boletify/db` — payment and order status updates
 - [ ] TKT-002 — QR ticket generation called from webhook
-- [ ] NTF-001 — confirmation email called from webhook
+- [x] NTF-001 — confirmation email called from webhook
 
 ---
 

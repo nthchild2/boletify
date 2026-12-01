@@ -3,7 +3,7 @@
 **Epic:** Notifications
 **Ticket ID:** NTF-003
 **Type:** feature
-**Status:** TODO
+**Status:** ⬜ Not Started
 
 ---
 
@@ -22,6 +22,12 @@ Phase 2 refs: C5 (event reminder email), Phase 3 Appendix B (E-05).
 - [ ] **AC3:** Reminder is sent only once per ticket (tracked via a `reminderSentAt` flag on the Ticket record).
 - [ ] **AC4:** If the buyer has already checked in, no reminder is sent.
 - [ ] **AC5:** Organiser can optionally add a custom message ("¡Nos vemos mañana! — El equipo de [Event]") that is included in the email.
+
+---
+
+## Implementation Status (2026-11-30)
+
+Nothing built yet. There's no cron route or `vercel.json`, and the schema has no `tickets.reminder_sent_at` or `events.reminder_message` column (`events.venue_map_url` already exists for the map link).
 
 ---
 

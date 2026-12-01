@@ -17,10 +17,20 @@ Phase 2 refs: O3 (event creation), O4 (ticket tier config), O5 (fee preview), O7
 
 | Ticket ID | Title | Status |
 |-----------|-------|--------|
-| EVT-001 | Event Creation (with Ticket Tiers) | ✅ Done |
-| EVT-002 | Event Update / Edit | ✅ Done |
+| EVT-001 | Event Creation (with Ticket Tiers) | 🟡 In Progress |
+| EVT-002 | Event Update / Edit | 🟡 In Progress |
 | EVT-003 | Event Publish / Delete | 🟡 In Progress |
-| EVT-004 | Featured Event Slider (Web Home) | TODO |
+| EVT-004 | Featured Event Slider (Web Home) | 🟡 In Progress |
+
+---
+
+## Current State (2026-11-30)
+
+- **Create / edit:** web wizard at `/org/events/create` (details, then tiers) and `/org/events/[id]/edit` via tRPC `events` (`packages/api/src/routers/events.ts`); native screens use REST `/api/org/events`. Times are entered on a Mexico City clock.
+- **Publish / back to draft / delete:** rules in `packages/api/src/lib/event-lifecycle.ts`. Back to draft and delete are refused once an event has paid or in-progress orders. Cancelling with refunds and admin suspension aren't built.
+- **Home slider:** `apps/web/components/featured-slider.tsx` shows the first 5 events from `/api/events`; no curation or `featuredRank`.
+- **Not built:** image upload (covers are pasted URLs), rich-text description, end time, max-per-order field, free/RSVP events (checkout refuses MXN 0 orders), absorb-fee toggle and fee preview, tier edit/remove after creation, slug uniqueness (no unique index), share links after publish, Stripe Connect gate.
+- Native create has no tier step, so events created on native can't be published yet.
 
 ---
 
@@ -66,11 +76,11 @@ Early-bird pricing and named tiers (VIP, Meet-and-greet) are v1.1 features.
 
 ## Dependencies
 
-- `@boletify/api` — `eventRouter` stubs exist but `create`, `update`, `publish`, `delete` need implementation
+- `@boletify/api` — `eventsRouter` implements `create`, `createTicketTier`, `update`, `publish`, `unpublish`, `delete`, `lifecycleState`
 - `@boletify/db` — `events`, `ticketTiers` tables exist
-- `@boletify/screens` — organiser event creation screen needs wiring; create-event wizard exists as shell
-- `@boletify/features` — `useEvent` hook needs mutations
-- Vercel Blob: `BLOB_READ_WRITE_TOKEN`
+- `apps/web` / `apps/native` — organiser event screens live in the apps (there is no `@boletify/screens` package); the web create wizard is wired
+- No `@boletify/features` package; web calls tRPC directly, native calls REST `/api/org/*`
+- Vercel Blob: `BLOB_READ_WRITE_TOKEN` (not set up yet)
 
 ---
 

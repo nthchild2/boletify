@@ -3,7 +3,7 @@
 **Epic:** Tickets
 **Ticket ID:** TKT-002
 **Type:** feature
-**Status:** TODO
+**Status:** ✅ Done
 
 ---
 
@@ -17,13 +17,26 @@ Phase 2 refs: B8 (order confirmation + QR ticket delivery), § 8.2 (QR mechanics
 
 ## Acceptance Criteria
 
-- [ ] **AC1:** Each ticket gets a unique `qrToken`: `HMAC-SHA256(ticketId + eventId + orderId, QR_SECRET_KEY)`.
-- [ ] **AC2:** QR codes are pre-rendered as PNG images (200×200px, high contrast) and stored in Vercel Blob. URL stored in `Ticket.qrImageUrl`.
-- [ ] **AC3:** QR codes are generated server-side immediately after payment confirmation (webhook fires).
-- [ ] **AC4:** The QR code is embedded in the order confirmation email (as an image attachment or CID reference).
-- [ ] **AC5:** The QR code is displayed on the full-screen ticket detail page in My Tickets.
-- [ ] **AC6:** QR tokens are single-use: first scan marks ticket as `checkedIn`; subsequent scans return "already checked in."
-- [ ] **AC7:** Cancelled tickets have their QR codes invalidated (token still valid but ticket status checked in scanner).
+- [x] **AC1:** Each ticket gets a unique `qrToken`: `HMAC-SHA256(ticketId + eventId + orderId, QR_SECRET_KEY)`. — _Built as: `<ticketNumber>.<signature>` in `tickets.qr_code`, where the signature is HMAC-SHA256(ticketNumber, `TICKET_QR_SECRET`), base64url, first 22 chars_
+- [x] **AC2:** QR codes are pre-rendered as PNG images (200×200px, high contrast) and stored in Vercel Blob. URL stored in `Ticket.qrImageUrl`. — _Built as: rendered on demand, not stored. `/api/tickets/qr?code=…` returns a 480px PNG (only for validly signed codes, cached as immutable); web pages draw inline SVG. No Vercel Blob, no `qrImageUrl` column_
+- [x] **AC3:** QR codes are generated server-side immediately after payment confirmation (webhook fires). — _Built as: the signed code is created with the ticket when checkout starts (status `pending`); the webhook flips it to `valid` on payment_
+- [x] **AC4:** The QR code is embedded in the order confirmation email (as an image attachment or CID reference). — _Built as: an `<img>` pointing at the `/api/tickets/qr` URL, not an attachment or CID_
+- [x] **AC5:** The QR code is displayed on the full-screen ticket detail page in My Tickets.
+- [x] **AC6:** QR tokens are single-use: first scan marks ticket as `checkedIn`; subsequent scans return "already checked in." — _Built as: door check-in (ORG-004) flips `valid` → `used` with one conditional UPDATE; later scans get `already_used` with the time_
+- [x] **AC7:** Cancelled tickets have their QR codes invalidated (token still valid but ticket status checked in scanner). — _Built as: check-in rejects cancelled, refunded and unpaid tickets by ticket and order status_
+
+---
+
+## Implementation Status (2026-11-30)
+
+- **Built in:** `c5e533c` Add Stripe card checkout with ticket holds and QR tickets; `a30aa10` Deliver tickets: confirmation email, Mis boletos and QR viewer; `a40dbc9` Add door check-in (scan side)
+- **Code:** `packages/api/src/lib/codes.ts`, `apps/web/app/api/tickets/qr/route.ts`, `packages/api/src/lib/app-url.ts` (`ticketQrImageUrl`), `packages/api/src/lib/checkin.ts`
+- **Differs from plan:**
+  - Env var is `TICKET_QR_SECRET`, not `QR_SECRET_KEY`. Changing it breaks every QR already issued.
+  - The signature covers only the random ticket number (`TKT-XXXXXXXXXX`); the scanner gets the event from the ticket row.
+  - On-demand rendering instead of Vercel Blob: no `BLOB_READ_WRITE_TOKEN`, nothing to re-generate after a restore.
+  - Ticket statuses are `pending` / `valid` / `used` / `refunded` / `cancelled` (not `active` / `checkedIn`).
+- **Left to do:** Nothing.
 
 ---
 

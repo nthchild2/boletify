@@ -3,7 +3,7 @@
 **Epic:** Authentication
 **Ticket ID:** AUTH-001
 **Type:** feature
-**Status:** ✅ Done
+**Status:** 🟡 In Progress
 
 ---
 
@@ -17,32 +17,25 @@ Implement email/password login and registration forms for both web and mobile pl
 
 ## Acceptance Criteria
 
-- [x] **AC1:** User can register with email + password (min 8 chars). API endpoint exists in `authRouter.register`.
-- [x] **AC2:** User can log in with email + password. API endpoint exists in `authRouter.login`.
-- [x] **AC3:** API returns appropriate error messages for: invalid email format, wrong password, non-existent account.
+- [x] **AC1:** User can register with email + password (min 8 chars). API endpoint exists in `authRouter.register`. — _Built as: web and native sign-up forms call the REST route `/api/auth/register` (same rules); `authRouter.register` exists but isn't called_
+- [x] **AC2:** User can log in with email + password. API endpoint exists in `authRouter.login`. — _Built as: web signs in through Auth.js Credentials, native through `/api/auth/login`; `authRouter.login` isn't called_
+- [x] **AC3:** API returns appropriate error messages for: invalid email format, wrong password, non-existent account. — _Built as: login gives one message ("Email o contraseña incorrectos") for wrong password and unknown account; `/api/auth/register` doesn't check email format (only `authRouter` does)_
 - [x] **AC4:** API validates: email already registered (CONFLICT), password too short.
 - [x] **AC5:** Screen implementation — login/register UI in web and native apps with redirect handling
-- [x] **AC6:** Protected routes redirect unauthenticated users to login with `callbackUrl` preserved
+- [ ] **AC6:** Protected routes redirect unauthenticated users to login with `callbackUrl` preserved
 
 ---
 
-## Current State (2026-04-17)
+## Implementation Status (2026-11-30)
 
-**Completed (API layer):**
-- ✅ `@boletify/api` has `authRouter` with `register`, `login`, `getCurrentUser` procedures
-- ✅ Validators at `packages/api/src/validators/auth.ts` (registerSchema, loginSchema)
-- ✅ Password utils at `packages/api/src/utils/password.ts` (hashPassword, verifyPassword)
-- ✅ Database schema: `users` table exists with `passwordHash`, `role`
-
-**Completed (Screen implementation — 2026-05-27):**
-- ✅ Web: Login (`/auth/signin`) and Register (`/auth/signup`) — full client components with form state, validation, error handling, loading states, Spanish-language UI with Brutal-Glass design system
-- ✅ Web: Auth.js v5 Credentials provider with JWT strategy, bcryptjs password comparison, raw Neon SQL queries
-- ✅ Web: Middleware protects `/org/*`, `/tickets/*`, `/profile/*` via `next-auth/jwt` decode (Edge Runtime compatible)
-- ✅ Web: `callbackUrl` preserved on redirect to login
-- ✅ Web: Auth routes redirect logged-in organisers → `/org/dashboard`, buyers → `/`
-
-**Remaining (nice-to-have):**
-- ❌ Native: Login/Register screens with SecureStore token storage (see AUTH-003)
+- **Built in:** `27ec885` Add native auth, stable theme, and UI tweaks; `72699e7` Add organiser signup, admin invite, and seed script; `f96260d` Fix nested submit buttons on sign-in and sign-up pages
+- **Code:** `apps/web/app/auth/signin/page.tsx`, `apps/web/app/auth/signup/page.tsx`, `apps/web/app/auth/signup/organiser/page.tsx`, `apps/web/app/api/auth/register/route.ts`, `apps/web/lib/auth.ts`, `apps/web/middleware.ts`, `apps/native/app/auth/signin.tsx`, `apps/native/app/auth/signup.tsx`, `apps/native/lib/auth.tsx`
+- **Differs from plan:**
+  - Forms use REST routes and Auth.js, not the tRPC `auth` router.
+  - Extra: organiser sign-up at `/auth/signup/organiser` creates an organiser profile; admins are invite-only (`/api/admin/invite`).
+  - Middleware guards `/org/*` and `/profile/*`; `/tickets` is open to magic-link guests (AUTH-002).
+  - Native keeps its token in AsyncStorage, not SecureStore (AUTH-003).
+- **Left to do:** The middleware adds `callbackUrl`, but `/auth/signin` ignores it and always goes to `/tickets` after login, organisers included. No sign-out button on web.
 
 ---
 

@@ -3,7 +3,7 @@
 **Epic:** Notifications
 **Ticket ID:** NTF-004
 **Type:** feature
-**Status:** TODO
+**Status:** ⬜ Not Started
 
 ---
 
@@ -22,6 +22,12 @@ Phase 2 refs: C6 (organiser payout notification), O11 (payout summary), Phase 4 
 - [ ] **AC3:** The email links to the payout history page in the organiser dashboard.
 - [ ] **AC4:** If payout fails, a "Payout failed" email is sent with instructions to update banking details.
 - [ ] **AC5:** Free events generate no payout — no email is sent for free events.
+
+---
+
+## Implementation Status (2026-11-30)
+
+Nothing built yet. There's no Stripe Connect: card payments land on the platform account (`transfer_group` = order number), `organiser_profiles.stripe_connect_id` is never set, and the Stripe webhook ignores `payout.*` events.
 
 ---
 

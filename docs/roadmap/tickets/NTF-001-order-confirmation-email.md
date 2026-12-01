@@ -3,7 +3,7 @@
 **Epic:** Notifications
 **Ticket ID:** NTF-001
 **Type:** feature
-**Status:** TODO
+**Status:** 🟡 In Progress
 
 ---
 
@@ -17,13 +17,26 @@ Phase 2 refs: C1 (order confirmation email), Phase 3 Appendix B (email template 
 
 ## Acceptance Criteria
 
-- [ ] **AC1:** Email is sent within 5 seconds of payment confirmation webhook firing.
+- [x] **AC1:** Email is sent within 5 seconds of payment confirmation webhook firing. — _Built as: sent inline by `markOrderPaid` right after the order flips to paid (webhook or order-page fallback); no queue, not timed_
 - [ ] **AC2:** Email includes: event name, date/time, venue name + address, ticket tier(s) + quantity, total paid, QR code image (embedded), "Ver mis boletos" CTA button.
 - [ ] **AC3:** Email renders correctly on mobile (Gmail app, Apple Mail) — tested with Emailpreviews or Litmus.
 - [ ] **AC4:** "Add to calendar" link (Google Calendar / Apple Calendar) for the event date is included.
-- [ ] **AC5:** Sender is "Boletify <noreply@boletify.com>" (or configurable `RESEND_FROM_EMAIL`).
-- [ ] **AC6:** The email is sent in Spanish (es-MX) at MVP launch.
-- [ ] **AC7:** QR code image is embedded in the email (use Resend's built-in image embedding or CID reference).
+- [x] **AC5:** Sender is "Boletify <noreply@boletify.com>" (or configurable `RESEND_FROM_EMAIL`). — _Built as: `EMAIL_FROM` (defaults to `Boletify <onboarding@resend.dev>`), reply-to from `EMAIL_REPLY_TO`_
+- [x] **AC6:** The email is sent in Spanish (es-MX) at MVP launch.
+- [x] **AC7:** QR code image is embedded in the email (use Resend's built-in image embedding or CID reference). — _Built as: `<img>` loading a PNG from `/api/tickets/qr`, not an attachment or CID; the "Ver mis boletos" button is the fallback when images are blocked_
+
+---
+
+## Implementation Status (2026-11-30)
+
+- **Built in:** `a30aa10` Deliver tickets: confirmation email, Mis boletos and QR viewer
+- **Code:** `packages/api/src/emails/order-confirmation.tsx`, `packages/api/src/emails/layout.tsx`, `packages/api/src/lib/tickets.ts` (`renderOrderConfirmation`, `sendOrderConfirmation`), `packages/api/src/lib/email/send.ts`, `apps/web/app/api/dev/email-preview/route.ts`
+- **Differs from plan:**
+  - Templates live in `packages/api/src/emails/` (`packages/email` doesn't exist) and use inline styles, not Tailwind.
+  - Env vars: `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO`, `APP_URL` (no `RESEND_FROM_EMAIL`).
+  - Subject is "Tus boletos para {evento}". "Ver mis boletos" goes to a signed `/tickets/[orderNumber]?k=…` link that works without signing in.
+  - Sent once per order (Resend idempotency key `order-confirmation/<orderNumber>`) and never throws. Without `RESEND_API_KEY` it's logged and, in dev, written to `$TMPDIR/boletify-emails`; `/api/dev/email-preview?order=BOL-…` renders it.
+- **Left to do:** Venue street address in the email (AC2; it shows venue and city), cross-client testing (AC3), "Agregar al calendario" link (AC4).
 
 ---
 
@@ -101,8 +114,8 @@ Attach QR images with Content-ID (CID) references so they appear inline in email
 
 ### Packages Touched
 - [ ] `packages/email` — new `order-confirmation.tsx` template
-- [ ] `apps/web` — webhook handler triggers email send on `payment_intent.succeeded`
-- [ ] `@boletify/api` — `sendOrderConfirmation` service function
+- [x] `apps/web` — webhook handler triggers email send on `payment_intent.succeeded`
+- [x] `@boletify/api` — `sendOrderConfirmation` service function
 - Resend: `RESEND_API_KEY`, `RESEND_FROM_EMAIL`
 
 ---

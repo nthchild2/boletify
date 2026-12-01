@@ -64,6 +64,15 @@ Evaluate and decide on navigation approach for monorepo with separate Expo (nati
 
 ---
 
+## Implementation Status (2026-11-30)
+
+- **Built in:** decision only; `ac72430` (2026-04-18) added the shared path constants in `@boletify/routes`
+- **Code:** `apps/web/app/` (Next.js App Router), `apps/native/app/` (Expo Router), `packages/routes/src/index.ts`
+- **Differs from plan:** Nothing. No Solito or `@expo/next-adapter` in the repo. Shared UI via `@repo/ui` is used mostly by native; web pages use `apps/web/components/brutal-glass.tsx`.
+- **Left to do:** Nothing for the spike. The Future Work items below are untouched.
+
+---
+
 ## Future Work (Phase 2)
 
 - [ ] Spike on Solito integration

@@ -3,7 +3,7 @@
 **Epic:** Events
 **Ticket ID:** EVT-001
 **Type:** feature
-**Status:** ✅ Done
+**Status:** 🟡 In Progress
 
 ---
 
@@ -23,8 +23,22 @@ Phase 2 refs: O3 (event creation form), O4 (ticket tier config), O5 (fee preview
 - [ ] **AC4:** Organizer can toggle "absorb fee" to show the service fee as included in the ticket price (buyer sees all-in price = face value).
 - [ ] **AC5:** A fee preview section shows the organiser exactly what the buyer will see at checkout.
 - [ ] **AC6:** Slug is auto-generated from title + date + city and is unique (append `-2` if duplicate).
-- [ ] **AC7:** Event is saved as `status: 'draft'` until the organizer explicitly publishes it.
-- [ ] **AC8:** Organizer can save as draft and return to edit before publishing.
+- [x] **AC7:** Event is saved as `status: 'draft'` until the organizer explicitly publishes it.
+- [x] **AC8:** Organizer can save as draft and return to edit before publishing.
+
+---
+
+## Implementation Status (2026-11-30)
+
+- **Built in:** `786e454` Add organiser UI and API endpoints; `2eac600` Show and enter event times in Mexico City time
+- **Code:** `packages/api/src/routers/events.ts` (`create`, `createTicketTier`), `apps/web/app/org/events/create/page.tsx`, `apps/web/app/api/org/events/route.ts` (native), `apps/native/app/org/create.tsx`
+- **Differs from plan:**
+  - Two-step wizard (Detalles → Boletos), no review step. The event and each tier are saved by separate calls, not in one transaction.
+  - Description is a plain textarea (no Tiptap). Cover image is a pasted URL (no upload, crop or Vercel Blob).
+  - No `absorbFee` column; buyers always pay the service fee on top.
+  - Dates and times are entered on a Mexico City clock (`eventInstant` in `packages/routes`).
+  - The native create screen has no tier step, and no screen adds tiers later, so an event created there can't be published.
+- **Left to do:** end-time field, rich text and image upload + crop (AC1); max-per-order field and 5-tier cap (AC2); free/RSVP flow, checkout refuses MXN 0 orders (AC3); absorb-fee toggle (AC4); fee preview (AC5); slug uniqueness, no unique index or `-2` suffix (AC6).
 
 ---
 
@@ -37,8 +51,8 @@ Phase 2 refs: O3 (event creation form), O4 (ticket tier config), O5 (fee preview
 ## Technical Notes
 
 ### API Changes ✅
-- `packages/api/src/routers/event.ts` — `create` mutation implemented (374 lines total in router)
-- `packages/api/src/routers/event.ts` — `createTicketTier` mutation implemented
+- `packages/api/src/routers/events.ts` — `create` mutation implemented
+- `packages/api/src/routers/events.ts` — `createTicketTier` mutation implemented
 - Slug generation: auto-generated from title
 
 ### Database Changes

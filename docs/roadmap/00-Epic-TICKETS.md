@@ -1,7 +1,7 @@
 # Epic: Tickets
 
 **Epic ID:** TKT
-**Status:** ⬜ Not Started
+**Status:** 🟡 In Progress
 
 ---
 
@@ -17,9 +17,20 @@ Phase 2 refs: B8 (order confirmation + QR ticket delivery), B9 (My Tickets page)
 
 | Ticket ID | Title | Status |
 |-----------|-------|--------|
-| TKT-001 | My Tickets List | TODO |
-| TKT-002 | QR Code Generation (HMAC-signed) | TODO |
-| TKT-003 | Ticket Availability Check | TODO |
+| TKT-001 | My Tickets List | 🟡 In Progress |
+| TKT-002 | QR Code Generation (HMAC-signed) | ✅ Done |
+| TKT-003 | Ticket Availability Check | 🟡 In Progress |
+
+---
+
+## Current State (2026-11-30)
+
+- Tickets are created with the order when checkout starts (`pending`), become `valid` when Stripe confirms payment, and `used` at door check-in (ORG-004). Statuses: `pending` / `valid` / `used` / `refunded` / `cancelled`.
+- QR payload is `<ticketNumber>.<HMAC signature>`, signed with `TICKET_QR_SECRET` in `packages/api/src/lib/codes.ts` and stored in `tickets.qr_code`. PNGs are rendered on demand by `/api/tickets/qr`; web pages draw inline SVG. No Vercel Blob.
+- Mis boletos: web `/tickets` (signed-in users, or guests via a one-time email link and a signed cookie) and the native Tickets tab (`GET /api/tickets`, sign-in only). `/tickets/[orderNumber]` is a full-screen swipeable QR viewer with wake lock.
+- Availability: stock is reserved atomically when checkout starts; sold-out tiers and events are marked and can't be bought. Per-tier "N de M disponibles" on the event page isn't built.
+- Gap: stale holds are only swept when the next checkout for the same event starts, so an event held out entirely by abandoned checkouts stays "Agotado" (see TKT-003).
+- Free events / RSVP aren't built: free orders are refused at checkout and "GRATIS" events show "Registro próximamente".
 
 ---
 
@@ -53,13 +64,15 @@ qrToken = HMAC-SHA256(ticketId + eventId + orderId, SECRET_KEY)
 
 Tokens are unique per ticket and cannot be guessed or forged. Verified server-side on every scan.
 
+As built (`packages/api/src/lib/codes.ts`): `qrCode = <ticketNumber>.<HMAC-SHA256(ticketNumber, TICKET_QR_SECRET), base64url, 22 chars>`, stored in `tickets.qr_code`.
+
 ### QR Image
 
-- Pre-rendered PNG (server-side, using `qrcode` npm package)
+- PNG rendered server-side with the `qrcode` npm package, on demand (not pre-rendered)
 - Minimum 200×200 px, high contrast
-- Stored in `Ticket.qrImageUrl` (Vercel Blob)
+- Not stored: `/api/tickets/qr?code=…` serves it, only for validly signed codes. No Vercel Blob, no `qrImageUrl` column
 - Displayed on My Tickets page and embedded in confirmation email
-- Also rendered on-demand for fast display (pre-rendered is preferred for email)
+- Web pages draw the same code as inline SVG
 
 ### QR Scan Result States
 
@@ -75,14 +88,14 @@ Tokens are unique per ticket and cannot be guessed or forged. Verified server-si
 
 ## Dependencies
 
-- `@boletify/api` — `ticketRouter` has stubs; `getMyTickets`, `getQrData` need implementation
-- `@boletify/api` — `checkinRouter` (ORG epic) validates QR tokens; TKT-002 must produce tokens consumable by ORG
-- `@boletify/db` — `tickets` table; `qrToken`, `qrImageUrl` columns
-- `@boletify/screens` — My Tickets screen exists as shell; QR display component needed
-- `@boletify/features` — `useMyTickets`, `useQrData` hooks
+- `@boletify/api` — `packages/api/src/lib/tickets.ts` (`listOrdersForEmail`, `getPaidOrder`) and `packages/api/src/lib/codes.ts`; there's no `ticketRouter`
+- `@boletify/api` — `packages/api/src/lib/checkin.ts` (ORG epic) validates QR payloads with `verifyTicketQr`
+- `@boletify/db` — `tickets` table; `qr_code` column (no `qrImageUrl`)
+- `apps/web/app/tickets/**` and `apps/native/app/(tabs)/tickets.tsx` — My Tickets and the QR viewer (`@boletify/screens` doesn't exist)
+- `apps/web/app/api/tickets/route.ts` — orders for the native app (`@boletify/features` doesn't exist)
 - `qrcode` npm package
-- Vercel Blob: ticket QR image storage
-- `.env`: `QR_SECRET_KEY` (HMAC key)
+- No Vercel Blob: QR PNGs are rendered on demand by `apps/web/app/api/tickets/qr/route.ts`
+- `.env`: `TICKET_QR_SECRET` (HMAC key), `APP_URL` (QR image links in emails)
 
 ---
 

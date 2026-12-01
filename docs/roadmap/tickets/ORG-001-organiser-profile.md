@@ -3,7 +3,7 @@
 **Epic:** Organiser Dashboard
 **Ticket ID:** ORG-001
 **Type:** feature
-**Status:** TODO
+**Status:** 🟡 In Progress
 
 ---
 
@@ -22,7 +22,19 @@ Phase 2 refs: O1 (organiser registration + profile), O2 (payout setup / KYC).
 - [ ] **AC3:** After completing Stripe onboarding, the organiser is redirected back and sees "Cuenta conectada" status.
 - [ ] **AC4:** The organiser dashboard shows a prominent prompt to complete payout setup if not yet done. Events cannot be published without a connected account.
 - [ ] **AC5:** Organizer's `stripeAccountId` is stored in `organiserProfiles` and `payoutReady` status is synced from Stripe Connect.
-- [ ] **AC6:** Profile updates are saved immediately and reflected across the platform.
+- [x] **AC6:** Profile updates are saved immediately and reflected across the platform. — _Built as: name and logo show as "Presenta …" on the public event page_
+
+---
+
+## Implementation Status (2026-11-30)
+
+- **Built in:** `386b5ac` Add organiser profile settings and show the organiser on event pages; profile row created at signup in `72699e7` Add organiser signup, admin invite, and seed script
+- **Code:** `packages/api/src/lib/organiser-profile.ts` (+ test), `packages/api/src/routers/organiser.ts` (`profile`, `updateProfile`), `apps/web/app/org/settings/page.tsx`
+- **Differs from plan:**
+  - Page is `/org/settings`, not `/org/profile`. Fields: organiser name (2–80), bio (≤500), logo as an https URL, and a public slug (unique). The `boletify.mx/o/<slug>` page it advertises doesn't exist yet.
+  - No phone field (needs a new column). Web only, in `apps/web` (no `@boletify/screens`); no native screen.
+  - No Stripe Connect code at all. The column is `stripeConnectId` (unused); there is no `payoutReady`. Checkout charges the platform account.
+- **Left to do:** phone and logo upload (AC1); Connect onboarding, return handling and status sync (AC2, AC3, AC5); payout prompt and publish gate (AC4).
 
 ---
 

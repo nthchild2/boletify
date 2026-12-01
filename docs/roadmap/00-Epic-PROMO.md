@@ -1,7 +1,7 @@
 # Epic: Promo Codes
 
 **Epic ID:** PRO
-**Status:** ⬜ Not Started
+**Status:** 🟡 In Progress
 
 ---
 
@@ -17,8 +17,17 @@ Phase 2 refs: O6 (promo code creation), § 9 (promotions & discounts), B2 (check
 
 | Ticket ID | Title | Status |
 |-----------|-------|--------|
-| PRO-001 | Promo Code Validation (Checkout) | TODO |
-| PRO-002 | Promo Code Creation & Management | TODO |
+| PRO-001 | Promo Code Validation (Checkout) | 🟡 In Progress |
+| PRO-002 | Promo Code Creation & Management | 🟡 In Progress |
+
+---
+
+## Current State (2026-11-30)
+
+- **Organiser:** "Códigos" tab on the event page (`apps/web/app/org/events/[id]/promo-panel.tsx`, tRPC `promoCodes`): create % or flat codes with max uses and expiry, see uses / max, turn codes on/off, delete unused ones.
+- **Checkout:** "¿Tienes un código de descuento?" checks the code with `orders.previewPromo`; `orders.createCheckout` re-checks it, claims a use atomically and stores `promoCodeId` / `discountAmount` on the order.
+- **Fees:** 5 % + MXN 10 on each ticket's discounted price, the MXN 10 waived at MXN 100 or less (`packages/api/src/lib/fees.ts`). The example below comes out at a MXN 48 fee and MXN 608 total in code. Procedures are named differently from the API table below.
+- **Not built:** separate expired/exhausted error messages (one generic message), suggested code names, and free orders: a code that brings the total to MXN 0 (or under MXN 10) is refused for now.
 
 ---
 
@@ -76,11 +85,11 @@ Service fee is calculated on the post-discount subtotal. Organiser absorbs the p
 
 ## Dependencies
 
-- `@boletify/api` — `promoRouter` stubs exist; `validate`, `create`, `list` need implementation
+- `@boletify/api` — `promoCodesRouter` (`list`, `create`, `update`, `delete`) and `orders.previewPromo`; there was no `promoRouter` stub
 - `@boletify/db` — `promoCodes` table (Phase 4 § 4.1 ERD)
-- `@boletify/screens` — checkout screen needs promo code input + validation UI; organiser event detail needs promo management panel
-- `@boletify/features` — `usePromoValidation` hook
-- `@boletify/api` — `order.create` must accept `promoCode` and apply discount before payment intent creation
+- `apps/web` — checkout promo input and the organiser "Códigos" tab live in the app (there is no `@boletify/screens` package)
+- No `@boletify/features` package; the checkout form calls tRPC directly
+- `@boletify/api` — `orders.createCheckout` accepts `promoCode` and applies the discount before creating the PaymentIntent
 
 ---
 

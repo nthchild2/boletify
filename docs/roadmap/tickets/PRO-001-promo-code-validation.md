@@ -3,7 +3,7 @@
 **Epic:** Promo Codes
 **Ticket ID:** PRO-001
 **Type:** feature
-**Status:** TODO
+**Status:** 🟡 In Progress
 
 ---
 
@@ -17,13 +17,26 @@ Phase 2 refs: O6 (promo codes), § 9 (promotions & discounts), Phase 4 § 9 (pro
 
 ## Acceptance Criteria
 
-- [ ] **AC1:** Checkout page shows a "Código de descuento" input field below the ticket summary.
-- [ ] **AC2:** On code entry (debounced 300ms), `promo.validate` is called. Valid code: shows discount amount ("-MXN 50") and updated total. Invalid code: shows error message below input.
+- [x] **AC1:** Checkout page shows a "Código de descuento" input field below the ticket summary. — _Built as: behind a "¿Tienes un código de descuento?" link under the order summary_
+- [x] **AC2:** On code entry (debounced 300ms), `promo.validate` is called. Valid code: shows discount amount ("-MXN 50") and updated total. Invalid code: shows error message below input. — _Built as: checked on "Aplicar" or Enter (no debounce) via `orders.previewPromo`_
 - [ ] **AC3:** Validation errors: "Código no válido" (doesn't exist), "Código expirado" (past expiresAt), "Código agotado" (maxUses reached).
-- [ ] **AC4:** Valid code is stored in checkout state and sent with `order.create`. Server re-validates on order creation (never trust client-side validation alone).
-- [ ] **AC5:** The discount is displayed in the order summary: "Descuento (CÓDIGO): -MXN XX" and total is updated.
-- [ ] **AC6:** Only one promo code can be applied per order.
-- [ ] **AC7:** Promo codes cannot reduce the total below MXN 0.
+- [x] **AC4:** Valid code is stored in checkout state and sent with `order.create`. Server re-validates on order creation (never trust client-side validation alone). — _Built as: sent with `orders.createCheckout`, which re-checks it and claims a use atomically_
+- [x] **AC5:** The discount is displayed in the order summary: "Descuento (CÓDIGO): -MXN XX" and total is updated.
+- [x] **AC6:** Only one promo code can be applied per order.
+- [x] **AC7:** Promo codes cannot reduce the total below MXN 0. — _Built as: discount is capped at the ticket price; orders that would be MXN 0 or under MXN 10 are refused for now_
+
+---
+
+## Implementation Status (2026-11-30)
+
+- **Built in:** `d5a78c2` Add promo codes: organiser management and discounts at checkout
+- **Code:** `packages/api/src/lib/promo.ts`, `packages/api/src/lib/promo-codes.ts`, `packages/api/src/lib/fees.ts` (+ tests), `packages/api/src/lib/checkout.ts`, `packages/api/src/routers/orders.ts` (`previewPromo`, `createCheckout`), `apps/web/app/checkout/[eventId]/checkout-form.tsx`
+- **Differs from plan:**
+  - No `promo` router; validation is `orders.previewPromo`. Order fields are `promoCodeId` / `discountAmount`.
+  - The service fee is 5 % + MXN 10 on each ticket's discounted price (the MXN 10 waived at MXN 100 or less), not 5 % + one MXN 10 per order. Flat codes come off the whole order, split across tickets.
+  - A use is claimed when checkout starts and given back if the hold expires, so `maxUses` can't be exceeded.
+  - Web checkout only, in `apps/web` (no `@boletify/screens` or `@boletify/features` packages).
+- **Left to do:** separate "no válido / expirado / agotado" messages (AC3); today every case says "Código inválido o expirado." on purpose.
 
 ---
 
@@ -36,7 +49,7 @@ Phase 2 refs: O6 (promo codes), § 9 (promotions & discounts), Phase 4 § 9 (pro
 ## Technical Notes
 
 ### API Changes
-- `packages/api/src/routers/promo.ts` — `validate` query needs full implementation
+- `packages/api/src/routers/promo.ts` — `validate` query (no such router; built as `orders.previewPromo`)
 
 ### Validation Logic
 
