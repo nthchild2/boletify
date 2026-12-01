@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSql } from "../../../lib/sql";
+import { sweepStaleHoldsAfterResponse } from "../../../lib/holds";
 
 /**
  * GET /api/events
@@ -11,6 +12,9 @@ import { getSql } from "../../../lib/sql";
  * user-facing badges.
  */
 export async function GET() {
+  // Free tickets from expired checkout holds (all events, after responding).
+  sweepStaleHoldsAfterResponse();
+
   try {
   const sql = getSql();
 

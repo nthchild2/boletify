@@ -1,4 +1,5 @@
 import { getSql } from "../../lib/sql";
+import { sweepStaleHoldsAfterResponse } from "../../lib/holds";
 import {
   deriveSaleStatus,
   formatEventDate,
@@ -129,6 +130,8 @@ async function fetchEvents() {
 }
 
 export default async function EventsPage() {
+  // Free tickets from expired checkout holds (all events, after responding).
+  sweepStaleHoldsAfterResponse();
   const apiEvents = await fetchEvents();
   // Fall back to mock data if API is unreachable
   const events = apiEvents ?? featuredEvents;

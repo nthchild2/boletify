@@ -28,7 +28,7 @@ Phase 2 refs: B5 (card), B6 (OXXO), B7 (Mercado Pago), P1 (fee calculation), P2 
 
 - Card payments work end to end on the web: `/checkout/[eventId]` (Stripe Payment Element, guest name + email, promo codes) → tRPC `orders.createCheckout` → `/api/webhooks/stripe` → `/order/[orderNumber]` with QR codes. Logic is in `packages/api/src/lib/checkout.ts`.
 - Fees are computed once in `packages/api/src/lib/fees.ts` (5% + MXN 10 per ticket, flat part waived at MXN 100 or less) and shared by the form and the server. No OXXO fee yet.
-- Inventory is reserved at checkout start with an atomic `UPDATE ... WHERE sold + n <= quantity` (no `SELECT ... FOR UPDATE`; the Neon HTTP driver has no interactive transactions). Unpaid card orders hold tickets for 30 minutes; stale holds are only released when the next checkout for that event starts.
+- Inventory is reserved at checkout start with an atomic `UPDATE ... WHERE sold + n <= quantity` (no `SELECT ... FOR UPDATE`; the Neon HTTP driver has no interactive transactions). Unpaid card orders hold tickets for 30 minutes; expired holds are released when the event, checkout or event-list pages read availability (see TKT-003).
 - The webhook handles `payment_intent.succeeded`, `.payment_failed` and `.canceled`. No refunds (`charge.refunded`) and no Stripe Connect: money stays on the platform account, with `transfer_group` = order number.
 - The native app has no payment UI; its buy button opens the web checkout.
 - Not started: OXXO (PAY-003), Mercado Pago (PAY-004) and any cron (there's no `vercel.json`). Public pages (`/ayuda`, `/terminos`, `/precios`, organiser signup) already promise OXXO and Mercado Pago.

@@ -33,7 +33,7 @@ Phase 2 refs: B5 (card payment), Phase 4 § 8.2 (Stripe integration detail), § 
 - **Code:** `apps/web/app/checkout/[eventId]/checkout-form.tsx`, `apps/web/app/order/[orderNumber]/page.tsx`, `packages/api/src/lib/checkout.ts`, `packages/api/src/lib/fees.ts`, `packages/api/src/routers/orders.ts`
 - **Differs from plan:**
   - One tRPC mutation, `orders.createCheckout`, reserves tickets, creates the pending order and the PaymentIntent. No `paymentRouter`, no `orders.idempotencyKey` column, and no `payments` row until the payment succeeds or fails.
-  - Guest checkout (name + email, no account). Holds last 30 minutes; stale holds are released when the next checkout for that event starts (no cron).
+  - Guest checkout (name + email, no account). Holds last 30 minutes; expired holds are released when the event, checkout or event-list pages read availability (no cron; see TKT-003).
   - No Stripe Connect: charges land on the platform account with `transfer_group` = order number; no `application_fee_amount` / `transfer_data`.
   - No native card form: the Expo app opens the web checkout. `apps/mobile`, `@boletify/screens` and `@boletify/features` don't exist.
   - Publishable key is `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`. Free orders and totals under MXN 10 are refused for now.

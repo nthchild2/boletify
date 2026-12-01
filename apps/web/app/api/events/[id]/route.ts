@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSql } from "../../../../lib/sql";
+import { releaseStaleHoldsSafely } from "@boletify/api/checkout";
 
 /**
  * GET /api/events/:id
@@ -66,7 +67,19 @@ export async function GET(
     return NextResponse.json({ error: 'Event not found' }, { status: 404 });
   }
 
-  const e: any = rows[0];
+  let e: any = rows[0];
+
+  // Return tickets from expired checkout holds before reporting availability,
+  // so an event whose last tickets sat in abandoned checkouts isn't "Agotado".
+  // Only `sold` changes; the tier query below already reads it fresh.
+  if ((await releaseStaleHoldsSafely(Number(e.id))) > 0) {
+    const [fresh] = await sql`
+      SELECT COALESCE(SUM(sold), 0) AS total_sold
+      FROM ticket_tiers
+      WHERE event_id = ${e.id}
+    `;
+    e = { ...e, total_sold: fresh.total_sold };
+  }
 
   // Parse genre tags
   let tags: string[] = [];
