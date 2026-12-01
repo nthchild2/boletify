@@ -21,7 +21,7 @@ Phase 2 refs: B3 (guest checkout), B9 (My Tickets page), Phase 4 § 7.4 (guest c
 - [x] **AC2:** Clicking the magic link validates the token server-side. If valid and unused, creates a temporary session scoped to the buyer's own tickets only. — _Built as: the link opens a confirm page that POSTs to `/api/tickets/access` (so mail scanners can't use up the token), which sets a signed HttpOnly cookie holding the email; no DB session_
 - [x] **AC3:** The temporary session grants read-only access to the buyer's tickets (My Tickets page). No password set, no full account created.
 - [x] **AC4:** The magic link token is single-use. After first click, it is invalidated.
-- [x] **AC5:** If the buyer later creates an account with the same email, their existing guest orders are linked to the new account. — _Built as: orders aren't re-linked; a signed-in user sees every paid order whose buyer email matches their account email_
+- [x] **AC5:** If the buyer later creates an account with the same email, their existing guest orders are linked to the new account. — _Built as: orders aren't re-linked; a signed-in user sees every paid order whose buyer email matches their account email, once they've confirmed that email (`users.email_verified`)_
 - [x] **AC6:** Magic link tokens expire after 7 days. — _Built as: links expire after 30 minutes (max 3 active per email); the guest cookie lasts 30 days_
 - [ ] **AC7:** My Tickets page is accessible via magic link session on both web and mobile.
 
@@ -29,13 +29,14 @@ Phase 2 refs: B3 (guest checkout), B9 (My Tickets page), Phase 4 § 7.4 (guest c
 
 ## Implementation Status (2026-11-30)
 
-- **Built in:** `a30aa10` Deliver tickets: confirmation email, Mis boletos and QR viewer
-- **Code:** `packages/api/src/lib/tickets.ts`, `packages/api/src/emails/ticket-access.tsx`, `apps/web/lib/ticket-session.ts`, `apps/web/app/api/tickets/access/route.ts`, `apps/web/app/api/tickets/access/request/route.ts`, `apps/web/app/api/tickets/access/logout/route.ts`, `apps/web/app/tickets/acceso/page.tsx`, `apps/web/app/tickets/page.tsx`, `apps/web/app/tickets/access-request-form.tsx`
+- **Built in:** `a30aa10` Deliver tickets: confirmation email, Mis boletos and QR viewer; "Require a verified email before matching tickets by email"
+- **Code:** `packages/api/src/lib/tickets.ts`, `packages/api/src/lib/ticket-access.ts`, `packages/api/src/emails/ticket-access.tsx`, `packages/api/src/emails/verify-email.tsx`, `apps/web/app/api/auth/verify-email/`, `apps/web/app/auth/verificar/page.tsx`, `apps/web/lib/ticket-session.ts`, `apps/web/app/api/tickets/access/route.ts`, `apps/web/app/api/tickets/access/request/route.ts`, `apps/web/app/api/tickets/access/logout/route.ts`, `apps/web/app/tickets/acceso/page.tsx`, `apps/web/app/tickets/page.tsx`, `apps/web/app/tickets/access-request-form.tsx`
 - **Differs from plan:**
   - No `magic_link_tokens` table: tokens are stored as SHA-256 hashes in `verification_tokens` (identifier `tickets:<email>`).
   - Plain Next.js API routes, not tRPC `sendMagicLink` / `validateMagicLink`. The landing page is `/tickets/acceso`, not `/auth/magic-link`.
   - The request form answers the same way whether or not the email has orders, so it can't reveal who bought tickets.
-- **Left to do:** Mobile: no magic-link deep link, and the native tickets tab needs sign-in. No "Crear cuenta" action for guests. Sign-up doesn't verify email, so anyone who registers with a buyer's address sees that buyer's tickets.
+  - Accounts must confirm their email before orders are matched by it, on the web and in `GET /api/tickets` (native). Sign-up emails a one-time link (`verify-email:<userId>:<email>` in `verification_tokens`, 24 h), and unverified users can ask for another from Mis boletos on web or native. The link opens `/auth/verificar`, which confirms with a POST and sets `users.email_verified`. One rule decides access for both apps: `resolveTicketAccess` in `packages/api/src/lib/ticket-access.ts`. Existing accounts start unverified (no backfill).
+- **Left to do:** Mobile: no magic-link deep link, and the native tickets tab needs sign-in. No "Crear cuenta" action for guests.
 
 ---
 

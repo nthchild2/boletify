@@ -2,13 +2,13 @@
  * GET /api/tickets  (Authorization: Bearer <token>)
  * The signed-in user's paid orders and tickets, for the native app.
  * Orders are matched by the account's email, so purchases made as a guest
- * show up once the buyer signs up with the same address.
+ * show up once the buyer signs up with the same address and confirms it.
+ * Until then `orders` is empty and `emailVerified` is false; the app offers
+ * POST /api/auth/verify-email/request.
  */
 
 import { NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
-import { db, users } from '@boletify/db';
-import { formatEventDate, isPastEvent, listOrdersForEmail } from '@boletify/api/tickets';
+import { formatEventDate, isPastEvent, listOrdersForAccount } from '@boletify/api/tickets';
 import { verifyToken } from '../auth/token';
 
 export const runtime = 'nodejs';
@@ -21,18 +21,15 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
   }
 
-  const [user] = await db
-    .select({ email: users.email })
-    .from(users)
-    .where(eq(users.id, payload.sub))
-    .limit(1);
-  if (!user) {
+  const account = await listOrdersForAccount(payload.sub);
+  if (!account) {
     return NextResponse.json({ error: 'Usuario no encontrado' }, { status: 404 });
   }
 
-  const orders = await listOrdersForEmail(user.email);
   return NextResponse.json({
-    orders: orders.map((order) => ({
+    email: account.email,
+    emailVerified: account.emailVerified,
+    orders: account.orders.map((order) => ({
       orderNumber: order.orderNumber,
       total: order.total,
       past: isPastEvent(order.event.startDate),

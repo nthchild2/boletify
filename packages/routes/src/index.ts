@@ -20,6 +20,7 @@ export const Routes = {
   AUTH_SIGNIN: '/auth/signin',
   AUTH_SIGNUP: '/auth/signup',
   AUTH_SIGNUP_ORGANISER: '/auth/signup/organiser',
+  AUTH_VERIFY_EMAIL: '/auth/verificar',
   ACCOUNT: '/account',
 
   // Organiser - Dashboard (protected under /org/ by middleware)

@@ -2,9 +2,10 @@ import Link from "next/link";
 import { Routes } from "@boletify/routes";
 import { formatEventDate, isPastEvent, listOrdersForEmail, type OrderView } from "@boletify/api/tickets";
 import { BrutalButton, Container, PageShell, SiteNav } from "../../components/brutal-glass";
-import { getTicketViewer } from "../../lib/ticket-session";
+import { getTicketAccess } from "../../lib/ticket-session";
 import { cn } from "../../lib/utils";
 import { AccessRequestForm } from "./access-request-form";
+import { VerifyEmailButton } from "./verify-email-button";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Mis boletos - Boletify" };
@@ -61,25 +62,42 @@ export default async function MyTicketsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const query = await searchParams;
-  const viewer = await getTicketViewer();
+  const { viewer, unverifiedEmail } = await getTicketAccess();
   const tab = query.tab === "pasados" ? "pasados" : "proximos";
 
   let body: React.ReactNode;
   if (!viewer) {
-    body = (
+    const guestPanel = (
+      <div className={panel}>
+        <div className={overline}>{unverifiedEmail ? "¿Compraste con otro correo?" : "Compraste sin cuenta"}</div>
+        <p className="mt-2 text-body-md text-fg-secondary">
+          Escribe el correo que usaste al comprar y te mandamos un enlace para ver tus boletos.
+        </p>
+        {query.error === "enlace" ? (
+          <p role="alert" className="mt-4 rounded-md border border-danger p-3 text-body-sm text-fg">
+            Ese enlace ya se usó o caducó. Pide uno nuevo.
+          </p>
+        ) : null}
+        <AccessRequestForm />
+      </div>
+    );
+    body = unverifiedEmail ? (
+      // Signed in, but the account hasn't proven it owns its email: orders bought
+      // with that address stay hidden until it does (anyone can sign up with any email).
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className={panel}>
-          <div className={overline}>Compraste sin cuenta</div>
+          <div className={overline}>Confirma tu correo</div>
           <p className="mt-2 text-body-md text-fg-secondary">
-            Escribe el correo que usaste al comprar y te mandamos un enlace para ver tus boletos.
+            Para ver aquí los boletos comprados con <span className="font-mono text-fg">{unverifiedEmail}</span>,
+            confirma que ese correo es tuyo con el enlace que te enviamos.
           </p>
-          {query.error === "enlace" ? (
-            <p role="alert" className="mt-4 rounded-md border border-danger p-3 text-body-sm text-fg">
-              Ese enlace ya se usó o caducó. Pide uno nuevo.
-            </p>
-          ) : null}
-          <AccessRequestForm />
+          <VerifyEmailButton email={unverifiedEmail} />
         </div>
+        {guestPanel}
+      </div>
+    ) : (
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
+        {guestPanel}
         <div className={panel}>
           <div className={overline}>¿Tienes cuenta?</div>
           <p className="mt-2 text-body-md text-fg-secondary">

@@ -2,24 +2,38 @@
  * Ticket delivery (B8, B9, C1, AUTH-002): buyer-facing order views, the
  * order confirmation email, and one-time "magic link" access for guests.
  *
- * Buyers are identified by email: a signed-in user sees every paid order made
- * with their account's email, and a guest proves they own an email by opening
- * a one-time link. Tokens live in the existing verification_tokens table
- * (identifier "tickets:<email>", token = SHA-256 of the secret in the link).
+ * Buyers are identified by email, so only someone who proved they own it sees
+ * the orders (see ./ticket-access): a signed-in user once their account's
+ * email is verified, or a guest who opened a one-time link. Both kinds of
+ * link live in the existing verification_tokens table (identifier
+ * "tickets:<email>" or "verify-email:<userId>:<email>", token = SHA-256 of
+ * the secret in the link).
  */
 
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createElement } from 'react';
 import { render } from '@react-email/components';
-import { and, asc, count, eq, gt, inArray, lt } from 'drizzle-orm';
-import { db, events, orders, ticketTiers, tickets, verificationTokens } from '@boletify/db';
+import { and, asc, count, eq, gt, inArray, like, lt } from 'drizzle-orm';
+import { db, events, orders, ticketTiers, tickets, users, verificationTokens } from '@boletify/db';
 import { appUrl, ticketQrImageUrl } from './app-url';
 import { orderAccessKey } from './codes';
 import { isEmailConfigured, sendEmail } from './email/send';
+import {
+  TICKETS_TOKEN_PREFIX,
+  VERIFY_EMAIL_TOKEN_PREFIX,
+  parseVerifyEmailIdentifier,
+  resolveTicketAccess,
+  verifyEmailIdentifier,
+  type AccountEmail,
+} from './ticket-access';
 import { OrderConfirmationEmail } from '../emails/order-confirmation';
 import { TicketAccessEmail } from '../emails/ticket-access';
+import { VerifyEmailEmail } from '../emails/verify-email';
+
+export { resolveTicketAccess, type AccountEmail, type TicketAccess, type TicketViewer } from './ticket-access';
 
 export const ACCESS_LINK_MINUTES = 30;
+export const VERIFY_LINK_HOURS = 24;
 const MAX_ACTIVE_ACCESS_LINKS = 3;
 /** An event counts as past this long after it starts. */
 const PAST_AFTER_HOURS = 12;
@@ -163,7 +177,11 @@ async function withTickets(rows: OrderRow[]): Promise<OrderView[]> {
   }));
 }
 
-/** Paid orders bought with this email, soonest event first. */
+/**
+ * Paid orders bought with this email, soonest event first. Only call it with
+ * an email the viewer has proven they own (a TicketViewer from
+ * resolveTicketAccess), never with an account's unverified email.
+ */
 export async function listOrdersForEmail(email: string): Promise<OrderView[]> {
   const rows = await db
     .select(orderColumns)
@@ -172,6 +190,35 @@ export async function listOrdersForEmail(email: string): Promise<OrderView[]> {
     .where(and(eq(orders.buyerEmail, email.trim().toLowerCase()), eq(orders.status, 'paid')))
     .orderBy(asc(events.startDate), asc(orders.createdAt));
   return withTickets(rows);
+}
+
+/** The account's email and whether it's verified, or null if there's no such user. */
+export async function getAccountEmail(userId: number): Promise<AccountEmail | null> {
+  if (!Number.isSafeInteger(userId) || userId <= 0) return null;
+  const [user] = await db
+    .select({ email: users.email, emailVerified: users.emailVerified })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  return user ?? null;
+}
+
+/**
+ * A signed-in account's paid orders (native app). Empty with
+ * `emailVerified: false` until the account confirms its email. Null if
+ * there's no such user.
+ */
+export async function listOrdersForAccount(
+  userId: number,
+): Promise<{ email: string; emailVerified: boolean; orders: OrderView[] } | null> {
+  const account = await getAccountEmail(userId);
+  if (!account) return null;
+  const { viewer } = resolveTicketAccess(account, null);
+  return {
+    email: account.email,
+    emailVerified: viewer !== null,
+    orders: viewer ? await listOrdersForEmail(viewer.email) : [],
+  };
 }
 
 /** A paid order by number. Callers must check the viewer may see it. */
@@ -243,11 +290,52 @@ export async function sendOrderConfirmation(orderNumber: string): Promise<void> 
 }
 
 // ---------------------------------------------------------------------------
-// Magic link access for guests (AUTH-002)
+// One-time links (AUTH-002): guest ticket access and account email checks
 // ---------------------------------------------------------------------------
 
 const hashToken = (raw: string) => createHash('sha256').update(raw).digest('hex');
-const identifierFor = (email: string) => `tickets:${email}`;
+
+/**
+ * Store a new one-time token for `identifier` and return the secret for the
+ * link, or null if it already has MAX_ACTIVE_ACCESS_LINKS live links (so
+ * nobody can flood an inbox).
+ */
+async function issueLinkToken(identifier: string, ttlMinutes: number): Promise<string | null> {
+  const now = new Date();
+
+  await db
+    .delete(verificationTokens)
+    .where(and(eq(verificationTokens.identifier, identifier), lt(verificationTokens.expires, now)));
+
+  const [{ active }] = await db
+    .select({ active: count() })
+    .from(verificationTokens)
+    .where(and(eq(verificationTokens.identifier, identifier), gt(verificationTokens.expires, now)));
+  if (active >= MAX_ACTIVE_ACCESS_LINKS) return null;
+
+  const raw = randomBytes(32).toString('base64url');
+  await db.insert(verificationTokens).values({
+    id: randomUUID(),
+    identifier,
+    token: hashToken(raw),
+    expires: new Date(now.getTime() + ttlMinutes * 60_000),
+  });
+  return raw;
+}
+
+/**
+ * Redeem a one-time token issued under `prefix`. Returns its identifier, or
+ * null. One use only; a token for another purpose is left alone.
+ */
+async function consumeLinkToken(raw: string, prefix: string): Promise<string | null> {
+  if (!raw || raw.length > 200) return null;
+  const [row] = await db
+    .delete(verificationTokens)
+    .where(and(eq(verificationTokens.token, hashToken(raw)), like(verificationTokens.identifier, `${prefix}%`)))
+    .returning({ identifier: verificationTokens.identifier, expires: verificationTokens.expires });
+  if (!row || !row.identifier.startsWith(prefix) || row.expires < new Date()) return null;
+  return row.identifier;
+}
 
 export type AccessRequestResult = {
   /** Only set outside production when email isn't configured, to test locally. */
@@ -261,8 +349,6 @@ export type AccessRequestResult = {
  */
 export async function requestTicketAccess(rawEmail: string): Promise<AccessRequestResult> {
   const email = rawEmail.trim().toLowerCase();
-  const identifier = identifierFor(email);
-  const now = new Date();
 
   const [{ paid }] = await db
     .select({ paid: count() })
@@ -270,23 +356,8 @@ export async function requestTicketAccess(rawEmail: string): Promise<AccessReque
     .where(and(eq(orders.buyerEmail, email), eq(orders.status, 'paid')));
   if (paid === 0) return {};
 
-  await db
-    .delete(verificationTokens)
-    .where(and(eq(verificationTokens.identifier, identifier), lt(verificationTokens.expires, now)));
-
-  const [{ active }] = await db
-    .select({ active: count() })
-    .from(verificationTokens)
-    .where(and(eq(verificationTokens.identifier, identifier), gt(verificationTokens.expires, now)));
-  if (active >= MAX_ACTIVE_ACCESS_LINKS) return {}; // don't let someone flood an inbox
-
-  const raw = randomBytes(32).toString('base64url');
-  await db.insert(verificationTokens).values({
-    id: randomUUID(),
-    identifier,
-    token: hashToken(raw),
-    expires: new Date(now.getTime() + ACCESS_LINK_MINUTES * 60_000),
-  });
+  const raw = await issueLinkToken(`${TICKETS_TOKEN_PREFIX}${email}`, ACCESS_LINK_MINUTES);
+  if (!raw) return {};
 
   const accessUrl = `${appUrl()}/tickets/acceso?token=${raw}`;
   const element = createElement(TicketAccessEmail, {
@@ -309,11 +380,62 @@ export async function requestTicketAccess(rawEmail: string): Promise<AccessReque
 
 /** Redeem a magic link. Returns the email it was issued for, or null. One use only. */
 export async function consumeTicketAccessToken(raw: string): Promise<string | null> {
-  if (!raw || raw.length > 200) return null;
-  const [row] = await db
-    .delete(verificationTokens)
-    .where(eq(verificationTokens.token, hashToken(raw)))
-    .returning({ identifier: verificationTokens.identifier, expires: verificationTokens.expires });
-  if (!row || !row.identifier.startsWith('tickets:') || row.expires < new Date()) return null;
-  return row.identifier.slice('tickets:'.length);
+  const identifier = await consumeLinkToken(raw, TICKETS_TOKEN_PREFIX);
+  return identifier ? identifier.slice(TICKETS_TOKEN_PREFIX.length) : null;
+}
+
+export type VerifyRequestResult = {
+  alreadyVerified?: true;
+  /** Only set outside production when email isn't configured, to test locally. */
+  devVerifyUrl?: string;
+};
+
+/**
+ * Email a signed-in account a one-time link that proves it owns its email.
+ * Until it's opened, the account sees no orders bought with that email.
+ * Null if there's no such user.
+ */
+export async function requestEmailVerification(userId: number): Promise<VerifyRequestResult | null> {
+  const account = await getAccountEmail(userId);
+  if (!account) return null;
+  if (account.emailVerified) return { alreadyVerified: true };
+
+  const raw = await issueLinkToken(verifyEmailIdentifier(userId, account.email), VERIFY_LINK_HOURS * 60);
+  if (!raw) return {};
+
+  const verifyUrl = `${appUrl()}/auth/verificar?token=${raw}`;
+  const element = createElement(VerifyEmailEmail, {
+    appUrl: appUrl(),
+    verifyUrl,
+    email: account.email,
+    expiresInHours: VERIFY_LINK_HOURS,
+  });
+  await sendEmail({
+    to: account.email,
+    subject: 'Confirma tu correo en Boletify',
+    html: await render(element),
+    text: await render(element, { plainText: true }),
+  });
+
+  if (!isEmailConfigured() && process.env.NODE_ENV !== 'production') {
+    return { devVerifyUrl: verifyUrl };
+  }
+  return {};
+}
+
+/**
+ * Redeem an email verification link. True if the account it was issued for
+ * still has that email and is now verified. One use only.
+ */
+export async function consumeEmailVerificationToken(raw: string): Promise<boolean> {
+  const identifier = await consumeLinkToken(raw, VERIFY_EMAIL_TOKEN_PREFIX);
+  const target = identifier ? parseVerifyEmailIdentifier(identifier) : null;
+  if (!target) return false;
+
+  const updated = await db
+    .update(users)
+    .set({ emailVerified: new Date(), updatedAt: new Date() })
+    .where(and(eq(users.id, target.userId), eq(users.email, target.email)))
+    .returning({ id: users.id });
+  return updated.length > 0;
 }

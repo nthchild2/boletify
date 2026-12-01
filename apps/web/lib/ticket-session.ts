@@ -1,13 +1,21 @@
 /**
  * Who is looking at "Mis boletos"?
  *
- * - A signed-in user (Auth.js session) sees orders bought with their email.
+ * - A signed-in user (Auth.js session) sees orders bought with their email,
+ *   once they've confirmed that email (see resolveTicketAccess).
  * - A guest who opened a magic link gets a signed cookie holding the email
  *   they proved they own, valid for 30 days.
  */
 
 import { createHmac, timingSafeEqual } from 'crypto';
 import { cookies } from 'next/headers';
+import {
+  getAccountEmail,
+  resolveTicketAccess,
+  type AccountEmail,
+  type TicketAccess,
+  type TicketViewer,
+} from '@boletify/api/tickets';
 import { auth } from './auth';
 
 export const TICKET_COOKIE = 'boletify_tickets';
@@ -46,17 +54,23 @@ export function readGuestCookieValue(value: string | undefined): string | null {
   }
 }
 
-export type TicketViewer = { email: string; source: 'account' | 'guest' };
+export type { TicketViewer };
 
-export async function getTicketViewer(): Promise<TicketViewer | null> {
+/** Who may see which orders, plus whether the signed-in account still has to confirm its email. */
+export async function getTicketAccess(): Promise<TicketAccess> {
+  let userId = 0;
   try {
-    const session = await auth();
-    const email = session?.user?.email;
-    if (email) return { email: email.toLowerCase(), source: 'account' };
+    userId = Number((await auth())?.user?.id) || 0;
   } catch {
-    // fall through to the guest cookie
+    // no usable session: fall through to the guest cookie
   }
+  const account: AccountEmail | null = userId ? await getAccountEmail(userId) : null;
   const store = await cookies();
   const guestEmail = readGuestCookieValue(store.get(TICKET_COOKIE)?.value);
-  return guestEmail ? { email: guestEmail, source: 'guest' } : null;
+  return resolveTicketAccess(account, guestEmail);
+}
+
+/** Someone who has proven they own an email, or null. Only they may see orders bought with it. */
+export async function getTicketViewer(): Promise<TicketViewer | null> {
+  return (await getTicketAccess()).viewer;
 }

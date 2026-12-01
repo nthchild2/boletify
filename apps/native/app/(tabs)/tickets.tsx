@@ -51,6 +51,55 @@ function summary(order: ApiOrder): string {
   return `${n} ${n === 1 ? "boleto" : "boletos"} · ${tiers}`;
 }
 
+/**
+ * Orders are matched by email, so the account has to prove it owns its
+ * email before they show up here. The link opens on the web.
+ */
+function VerifyEmailCard({ email }: { email: string }) {
+  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [error, setError] = useState<string | null>(null);
+
+  async function send() {
+    setState("sending");
+    setError(null);
+    try {
+      await apiFetch("/api/auth/verify-email/request", { method: "POST" });
+      setState("sent");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "No pudimos enviar el enlace.",
+      );
+      setState("idle");
+    }
+  }
+
+  return (
+    <GlassCard className="mt-8">
+      <UIText variant="overline" className="text-fg-muted">
+        Confirma tu correo
+      </UIText>
+      <UIText variant="body-md" className="mt-2 text-fg">
+        {state === "sent"
+          ? `Te enviamos un enlace a ${email}. Ábrelo, confirma y luego desliza hacia abajo para recargar.`
+          : `Para ver aquí los boletos comprados con ${email}, confirma que ese correo es tuyo con el enlace que te enviamos.`}
+      </UIText>
+      {error ? (
+        <UIText variant="body-sm" className="mt-3 text-danger">
+          {error}
+        </UIText>
+      ) : null}
+      {state === "sent" ? null : (
+        <Button
+          text={state === "sending" ? "Enviando…" : "Enviarme el enlace"}
+          className="mt-5"
+          disabled={state === "sending"}
+          onPress={send}
+        />
+      )}
+    </GlassCard>
+  );
+}
+
 /** Full-screen QR view for one order (B-09): swipe between tickets. */
 function OrderQrView({
   order,
@@ -162,6 +211,7 @@ export default function TicketsScreen() {
   const colors = useThemeColors();
   const { user, loading: authLoading } = useAuth();
   const [orders, setOrders] = useState<ApiOrder[] | null>(null);
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [selected, setSelected] = useState<ApiOrder | null>(null);
@@ -169,8 +219,15 @@ export default function TicketsScreen() {
   const load = useCallback(async () => {
     if (!user) return;
     try {
-      const data = await apiFetch<{ orders: ApiOrder[] }>("/api/tickets");
+      const data = await apiFetch<{
+        orders: ApiOrder[];
+        email?: string;
+        emailVerified?: boolean;
+      }>("/api/tickets");
       setOrders(data.orders);
+      setUnverifiedEmail(
+        data.emailVerified === false ? (data.email ?? user.email) : null,
+      );
       setError(null);
     } catch (err) {
       setError(
@@ -246,6 +303,8 @@ export default function TicketsScreen() {
             </GlassCard>
           ) : orders === null ? (
             <ActivityIndicator className="mt-12" color={colors.primary} />
+          ) : unverifiedEmail ? (
+            <VerifyEmailCard email={unverifiedEmail} />
           ) : upcoming.length === 0 && past.length === 0 ? (
             <View className="mt-12 items-center">
               <UIText variant="body-lg" className="text-center text-fg-muted">

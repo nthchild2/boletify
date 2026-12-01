@@ -31,7 +31,7 @@ Foundation authentication layer covering login, registration, and session manage
 - **Guest tickets:** one-time magic links on web (`packages/api/src/lib/tickets.ts`, `apps/web/app/tickets/`), stored hashed in `verification_tokens`.
 - **Google OAuth:** not started.
 - **Left:** honour `callbackUrl` after sign-in and add a web sign-out button (AUTH-001); magic links on mobile (AUTH-002); SecureStore, 401 handling and guards on native (AUTH-003); Google OAuth (AUTH-004).
-- **Risk:** sign-up doesn't verify the email address, and "Mis boletos" matches orders by email, so registering with someone else's address shows their tickets.
+- **Risk (fixed):** "Mis boletos" matches orders by email, and sign-up didn't verify it, so registering with someone else's address showed their tickets. Accounts now have to confirm their email with a one-time link (`users.email_verified`) before orders are matched by it, on the web and in `GET /api/tickets` (native). Existing accounts start unverified.
 
 ---
 

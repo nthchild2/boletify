@@ -7,6 +7,9 @@ export const users = pgTable('users', {
   passwordHash: text('password_hash').notNull(),
   name: text('name'),
   role: text('role').notNull().default('buyer'), // 'buyer' | 'organiser' | 'admin'
+  // When the user proved they own `email` with a one-time link. Null = not yet:
+  // orders bought with this email stay hidden from the account until then.
+  emailVerified: timestamp('email_verified'),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 });

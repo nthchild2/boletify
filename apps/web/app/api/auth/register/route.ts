@@ -6,6 +6,7 @@
 
 import { NextResponse } from 'next/server';
 import { hashPassword } from '@boletify/api/utils/password';
+import { requestEmailVerification } from '@boletify/api/tickets';
 import { db, users } from '@boletify/db';
 import { eq } from 'drizzle-orm';
 
@@ -80,6 +81,15 @@ export async function POST(request: Request) {
         slug,
         isApproved: true,
       });
+    }
+
+    // New accounts start unverified: orders bought with this email stay hidden
+    // until the owner opens this link. A failed email must not fail sign-up;
+    // they can ask for another one from "Mis boletos".
+    try {
+      await requestEmailVerification(newUser[0].id);
+    } catch (err) {
+      console.error('Register: verification email failed', err);
     }
 
     return NextResponse.json({

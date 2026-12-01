@@ -8,6 +8,13 @@
       "when": 1776474299546,
       "tag": "0000_outstanding_wendell_rand",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796102420743,
+      "tag": "0001_users_email_verified",
+      "breakpoints": true
     }
   ]
 }
