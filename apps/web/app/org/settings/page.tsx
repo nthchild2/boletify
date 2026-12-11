@@ -3,6 +3,8 @@
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { trpc } from "../../../lib/trpc";
 import { PayoutsPanel } from "./payouts-panel";
+import { TeamPanel } from "./team-panel";
+import { WidgetPanel } from "./widget-panel";
 
 const label =
   "mb-2 block font-body text-[11px] font-semibold uppercase tracking-[0.06em] text-fg-muted";
@@ -29,6 +31,8 @@ export default function OrgSettingsPage() {
     bio: "",
     logoUrl: "",
     slug: "",
+    brandColor: "",
+    coverImageUrl: "",
   });
   const [savedAt, setSavedAt] = useState<number | null>(null);
 
@@ -39,6 +43,8 @@ export default function OrgSettingsPage() {
         bio: profile.bio ?? "",
         logoUrl: profile.logoUrl ?? "",
         slug: profile.slug,
+        brandColor: profile.brandColor ?? "",
+        coverImageUrl: profile.coverImageUrl ?? "",
       });
     }
   }, [profile]);
@@ -169,6 +175,47 @@ export default function OrgSettingsPage() {
             </p>
           </div>
 
+          <div className="grid gap-6 md:grid-cols-[180px_1fr]">
+            <div>
+              <label className={label} htmlFor="brandColor">
+                Color de tu marca
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="color"
+                  aria-label="Elegir color"
+                  className="h-11 w-11 shrink-0 cursor-pointer rounded-md border border-border-strong bg-surface-sunken"
+                  value={/^#[0-9a-f]{6}$/i.test(form.brandColor) ? form.brandColor : "#C6FF2E"}
+                  onChange={(e) => update("brandColor", e.target.value.toUpperCase())}
+                />
+                <input
+                  id="brandColor"
+                  className={`${input} font-mono`}
+                  value={form.brandColor}
+                  onChange={(e) => update("brandColor", e.target.value)}
+                  placeholder="#C6FF2E"
+                  maxLength={7}
+                />
+              </div>
+            </div>
+            <div>
+              <label className={label} htmlFor="coverImageUrl">
+                Portada de tu página (URL de la imagen)
+              </label>
+              <input
+                id="coverImageUrl"
+                className={input}
+                value={form.coverImageUrl}
+                onChange={(e) => update("coverImageUrl", e.target.value)}
+                placeholder="https://…/portada.jpg"
+                inputMode="url"
+              />
+            </div>
+          </div>
+          <p className="-mt-3 text-[12px] text-fg-muted">
+            Se usan en tu página pública y en el widget para tu sitio.
+          </p>
+
           {save.error ? (
             <p
               role="alert"
@@ -195,9 +242,13 @@ export default function OrgSettingsPage() {
         </form>
       )}
 
+      {profile ? <WidgetPanel slug={profile.slug} /> : null}
+
       <Suspense fallback={null}>
         <PayoutsPanel />
       </Suspense>
+
+      <TeamPanel />
     </div>
   );
 }

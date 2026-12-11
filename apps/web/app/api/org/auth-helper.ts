@@ -4,9 +4,7 @@
  */
 
 import { NextResponse } from 'next/server';
-import { db, users } from '@boletify/db';
-import { organiserProfiles } from '@boletify/db/schema';
-import { eq } from 'drizzle-orm';
+import { getOrganiserId } from '@boletify/api/organiser';
 import { verifyToken } from '../auth/token';
 
 export type OrgContext = {
@@ -35,18 +33,14 @@ export async function requireOrganiser(
     return NextResponse.json({ error: 'Token inválido o expirado' }, { status: 401 });
   }
 
-  const profiles = await db
-    .select({ id: organiserProfiles.id })
-    .from(organiserProfiles)
-    .where(eq(organiserProfiles.userId, payload.sub))
-    .limit(1);
-
-  if (profiles.length === 0) {
+  // Owners and admins of the organiser (team members with the door role can't manage events).
+  const organiserId = await getOrganiserId(payload.sub);
+  if (organiserId === null) {
     return NextResponse.json(
       { error: 'No tienes un perfil de organizador' },
       { status: 403 },
     );
   }
 
-  return { userId: payload.sub, organiserId: profiles[0].id };
+  return { userId: payload.sub, organiserId };
 }

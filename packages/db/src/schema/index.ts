@@ -31,10 +31,26 @@ export const organiserProfiles = pgTable('organiser_profiles', {
   payoutBank_clabe: text('payout_bank_clabe'), // encrypted
   payoutBank_name: text('payout_bank_name'),
   payoutSchedule_days: integer('payout_schedule_days').default(3), // T+3
+  // Venue branding for the public page /o/{slug} and the embeddable widget.
+  brandColor: text('brand_color'), // '#RRGGBB'
+  coverImageUrl: text('cover_image_url'),
   isApproved: boolean('is_approved').default(false),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 });
+
+// Team members of an organiser besides its owner (organiser_profiles.user_id).
+// role: 'admin' (everything but payouts and the team) | 'door' (check-in and box office only)
+export const organiserMembers = pgTable('organiser_members', {
+  id: serial('id').primaryKey(),
+  organiserId: integer('organiser_id').notNull().references(() => organiserProfiles.id),
+  userId: integer('user_id').notNull().references(() => users.id),
+  role: text('role').notNull().default('door'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+}, (table) => ({
+  organiserIdx: index('organiser_members_organiser_id_idx').on(table.organiserId),
+  userIdx: index('organiser_members_user_id_idx').on(table.userId),
+}));
 
 // Events table
 export const events = pgTable('events', {
@@ -200,6 +216,7 @@ export const verificationTokens = pgTable('verification_tokens', {
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type OrganiserProfile = typeof organiserProfiles.$inferSelect;
+export type OrganiserMember = typeof organiserMembers.$inferSelect;
 export type Event = typeof events.$inferSelect;
 export type TicketTier = typeof ticketTiers.$inferSelect;
 export type Order = typeof orders.$inferSelect;

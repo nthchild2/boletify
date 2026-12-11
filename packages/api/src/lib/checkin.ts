@@ -13,6 +13,7 @@
 import { and, asc, count, eq, ilike, inArray, or } from 'drizzle-orm';
 import { db, events, orders, organiserProfiles, ticketTiers, tickets, users } from '@boletify/db';
 import { verifyTicketQr } from './codes';
+import { getOrganiserId } from './organiser';
 
 export type CheckInReason =
   | 'valid' // admitted now
@@ -43,13 +44,14 @@ export type CheckInResult = {
 
 export type OwnedEvent = { id: number; title: string; venueName: string; startDate: Date };
 
-/** The event, if the user has an organiser profile that owns it. */
+/** The event, if the user works the door (or more) for the organiser that owns it. */
 export async function getOwnedEvent(userId: number, eventId: number): Promise<OwnedEvent | null> {
+  const organiserId = await getOrganiserId(userId, 'door');
+  if (organiserId === null) return null;
   const [row] = await db
     .select({ id: events.id, title: events.title, venueName: events.venueName, startDate: events.startDate })
     .from(events)
-    .innerJoin(organiserProfiles, eq(organiserProfiles.id, events.organiserId))
-    .where(and(eq(events.id, eventId), eq(organiserProfiles.userId, userId)))
+    .where(and(eq(events.id, eventId), eq(events.organiserId, organiserId)))
     .limit(1);
   return row ?? null;
 }

@@ -16,6 +16,7 @@ import { createTRPCRouter, publicProcedure, protectedProcedure } from '../trpc';
 import { db, events, orders, organiserProfiles } from '@boletify/db';
 import { CheckoutError, MAX_TICKETS_PER_ORDER, cancelCheckout, createCheckout } from '../lib/checkout';
 import { INVALID_CODE_MESSAGE, findUsablePromo } from '../lib/promo-codes';
+import { organiserProfileCondition } from '../lib/organiser';
 
 function toTRPCError(err: unknown): never {
   if (err instanceof CheckoutError) {
@@ -97,7 +98,7 @@ export const ordersRouter = createTRPCRouter({
       const [profile] = await db
         .select({ id: organiserProfiles.id })
         .from(organiserProfiles)
-        .where(eq(organiserProfiles.userId, ctx.userId))
+        .where(await organiserProfileCondition(ctx.userId))
         .limit(1);
       if (!profile) {
         throw new TRPCError({ code: 'FORBIDDEN', message: 'No tienes un perfil de organizador' });

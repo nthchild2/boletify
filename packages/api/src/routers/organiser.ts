@@ -15,6 +15,23 @@ import {
   refreshPayoutAccount,
   startPayoutOnboarding,
 } from "../lib/connect";
+import {
+  TeamError,
+  addTeamMember,
+  listTeam,
+  removeTeamMember,
+  updateTeamMember,
+} from "../lib/team";
+
+async function teamCall<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    if (err instanceof TeamError)
+      throw new TRPCError({ code: err.code, message: err.message });
+    throw err;
+  }
+}
 
 async function connectCall<T>(fn: () => Promise<T>): Promise<T> {
   try {
@@ -46,6 +63,8 @@ export const organiserRouter = createTRPCRouter({
         bio: z.string().max(5000).nullable(),
         logoUrl: z.string().max(2000).nullable(),
         slug: z.string().max(200),
+        brandColor: z.string().max(20).nullable().optional(),
+        coverImageUrl: z.string().max(2000).nullable().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -81,4 +100,27 @@ export const organiserRouter = createTRPCRouter({
   payoutDashboard: protectedProcedure.mutation(async ({ ctx }) => ({
     url: await connectCall(() => payoutDashboardUrl(ctx.userId)),
   })),
+
+  // ORG-005: team members and their roles.
+  team: protectedProcedure.query(({ ctx }) =>
+    teamCall(() => listTeam(ctx.userId)),
+  ),
+
+  addTeamMember: protectedProcedure
+    .input(z.object({ email: z.string().email("Escribe un correo válido.").max(320), role: z.string().max(20) }))
+    .mutation(({ ctx, input }) =>
+      teamCall(() => addTeamMember(ctx.userId, input.email, input.role)),
+    ),
+
+  updateTeamMember: protectedProcedure
+    .input(z.object({ memberId: z.number().int().positive(), role: z.string().max(20) }))
+    .mutation(({ ctx, input }) =>
+      teamCall(() => updateTeamMember(ctx.userId, input.memberId, input.role)),
+    ),
+
+  removeTeamMember: protectedProcedure
+    .input(z.object({ memberId: z.number().int().positive() }))
+    .mutation(({ ctx, input }) =>
+      teamCall(() => removeTeamMember(ctx.userId, input.memberId)),
+    ),
 });
