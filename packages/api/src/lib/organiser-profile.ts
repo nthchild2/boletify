@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import { and, eq, ne } from 'drizzle-orm';
 import { db, organiserProfiles } from '@boletify/db';
+import { getOrganiserId } from './organiser';
 
 export const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
 
@@ -29,6 +30,22 @@ export const profileInputSchema = z.object({
     .trim()
     .toLowerCase()
     .regex(SLUG_PATTERN, 'Usa 3 a 40 letras minúsculas, números o guiones (sin guion al inicio o al final).'),
+  // Venue branding for /o/{slug} and the widget. Optional so older clients keep working.
+  brandColor: z
+    .string()
+    .trim()
+    .transform((v) => (v === '' ? null : v.toUpperCase()))
+    .nullable()
+    .optional()
+    .refine((v) => v == null || /^#[0-9A-F]{6}$/.test(v), 'El color debe ser hexadecimal, como #C6FF2E.'),
+  coverImageUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .transform((v) => (v === '' ? null : v))
+    .nullable()
+    .optional()
+    .refine((v) => v == null || /^https:\/\/[^\s]+$/i.test(v), 'La portada debe ser una URL https://'),
 });
 
 export type ProfileInput = z.input<typeof profileInputSchema>;
@@ -49,10 +66,15 @@ const publicColumns = {
   bio: organiserProfiles.bio,
   logoUrl: organiserProfiles.logoUrl,
   slug: organiserProfiles.slug,
+  brandColor: organiserProfiles.brandColor,
+  coverImageUrl: organiserProfiles.coverImageUrl,
 };
 
+/** The profile the user may edit (owner or admin of the organiser). */
 export async function getProfileForUser(userId: number) {
-  const [profile] = await db.select(publicColumns).from(organiserProfiles).where(eq(organiserProfiles.userId, userId)).limit(1);
+  const organiserId = await getOrganiserId(userId);
+  if (organiserId === null) return null;
+  const [profile] = await db.select(publicColumns).from(organiserProfiles).where(eq(organiserProfiles.id, organiserId)).limit(1);
   return profile ?? null;
 }
 

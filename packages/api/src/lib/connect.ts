@@ -21,11 +21,12 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { db, events, orders, organiserProfiles, users } from '@boletify/db';
 import { getStripe } from './stripe';
 import { appUrl } from './app-url';
+import { getOrganiserId } from './organiser';
 import { connectFieldsFromAccount, connectStatus, isPayoutDue, organiserPayoutAmount, type ConnectStatus } from './payouts';
 
 export class ConnectError extends Error {
   constructor(
-    public code: 'NOT_FOUND' | 'PRECONDITION_FAILED',
+    public code: 'NOT_FOUND' | 'FORBIDDEN' | 'PRECONDITION_FAILED',
     message: string,
   ) {
     super(message);
@@ -40,7 +41,13 @@ async function loadProfile(userId: number) {
     .innerJoin(users, eq(users.id, organiserProfiles.userId))
     .where(eq(organiserProfiles.userId, userId))
     .limit(1);
-  if (!row) throw new ConnectError('NOT_FOUND', 'No tienes un perfil de organizador');
+  if (!row) {
+    // Team members (admin, door) can't see or change where the money goes.
+    if (await getOrganiserId(userId, 'door')) {
+      throw new ConnectError('FORBIDDEN', 'Solo el dueño de la cuenta ve y configura los cobros.');
+    }
+    throw new ConnectError('NOT_FOUND', 'No tienes un perfil de organizador');
+  }
   return row;
 }
 

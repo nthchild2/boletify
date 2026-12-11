@@ -31,4 +31,17 @@ describe('profileInputSchema', () => {
     expect(profileInputSchema.safeParse({ ...base, organiserName: 'x'.repeat(81) }).success).toBe(false);
     expect(profileInputSchema.safeParse({ ...base, bio: 'x'.repeat(501) }).success).toBe(false);
   });
+
+  it('accepts a hex brand color, uppercases it and clears an empty one', () => {
+    expect(profileInputSchema.parse({ ...base, brandColor: '#c6ff2e' }).brandColor).toBe('#C6FF2E');
+    expect(profileInputSchema.parse({ ...base, brandColor: '' }).brandColor).toBeNull();
+    expect(profileInputSchema.safeParse({ ...base, brandColor: 'red' }).success).toBe(false);
+    expect(profileInputSchema.safeParse({ ...base, brandColor: '#fff' }).success).toBe(false);
+  });
+
+  it('only accepts https cover images and keeps branding optional', () => {
+    expect(profileInputSchema.safeParse({ ...base, coverImageUrl: 'https://cdn.example.com/c.jpg' }).success).toBe(true);
+    expect(profileInputSchema.safeParse({ ...base, coverImageUrl: 'http://cdn.example.com/c.jpg' }).success).toBe(false);
+    expect(profileInputSchema.parse(base)).not.toHaveProperty('brandColor');
+  });
 });

@@ -9,7 +9,7 @@ import { createTRPCRouter, publicProcedure, protectedProcedure } from '../trpc';
 import { db } from '@boletify/db';
 import { events, ticketTiers, organiserProfiles } from '@boletify/db/schema';
 import { eq, and, desc, ne } from 'drizzle-orm';
-import { getOrganiserEvent, getOrganiserId } from '../lib/organiser';
+import { getOrganiserEvent, getOrganiserId, organiserProfileCondition } from '../lib/organiser';
 import {
   EventLifecycleError,
   deleteEvent,
@@ -67,7 +67,7 @@ export const eventsRouter = createTRPCRouter({
       const profiles = await db
         .select()
         .from(organiserProfiles)
-        .where(eq(organiserProfiles.userId, ctx.userId))
+        .where(await organiserProfileCondition(ctx.userId))
         .limit(1);
 
       if (profiles.length === 0) {
@@ -163,7 +163,7 @@ export const eventsRouter = createTRPCRouter({
       const profiles = await db
         .select()
         .from(organiserProfiles)
-        .where(eq(organiserProfiles.userId, ctx.userId))
+        .where(await organiserProfileCondition(ctx.userId))
         .limit(1);
 
       if (profiles.length === 0) {
@@ -195,7 +195,7 @@ export const eventsRouter = createTRPCRouter({
       const profiles = await db
         .select()
         .from(organiserProfiles)
-        .where(eq(organiserProfiles.userId, ctx.userId))
+        .where(await organiserProfileCondition(ctx.userId))
         .limit(1);
 
       if (profiles.length === 0) {
@@ -277,7 +277,7 @@ export const eventsRouter = createTRPCRouter({
       const profiles = await db
         .select()
         .from(organiserProfiles)
-        .where(eq(organiserProfiles.userId, ctx.userId))
+        .where(await organiserProfileCondition(ctx.userId))
         .limit(1);
 
       if (profiles.length === 0) {

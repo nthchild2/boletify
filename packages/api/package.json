@@ -64,6 +64,10 @@
       "import": "./src/lib/connect.ts",
       "types": "./src/lib/connect.ts"
     },
+    "./venue-page": {
+      "import": "./src/lib/venue-page.ts",
+      "types": "./src/lib/venue-page.ts"
+    },
     "./routers/auth": {
       "import": "./src/routers/auth.ts",
       "types": "./src/routers/auth.ts"
