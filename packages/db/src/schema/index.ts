@@ -119,10 +119,14 @@ export const orders = pgTable('orders', {
   promoCodeId: integer('promo_code_id'), // FK to promo codes
   discountAmount: integer('discount_amount').default(0),
   // Organiser payout (Stripe Connect transfer) for a paid order:
-  // 'pending' (not sent yet) | 'sending' (transfer in flight) | 'sent'
+  // 'pending' (not sent yet) | 'sending' (transfer in flight) | 'sent' | 'none' (door sale)
   organiserPayout: integer('organiser_payout'), // MXN cents sent to the organiser
   payoutStatus: text('payout_status').notNull().default('pending'),
   stripeTransferId: text('stripe_transfer_id'),
+  // Where the order was made: 'online' (checkout) | 'box_office' (door sale,
+  // money taken at the venue, so payoutStatus is 'none').
+  channel: text('channel').notNull().default('online'),
+  soldByUserId: integer('sold_by_user_id').references(() => users.id), // door seller
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 }, (table) => ({

@@ -128,7 +128,7 @@ export async function getCheckoutEvent(eventId: number): Promise<CheckoutEvent |
 // ---------------------------------------------------------------------------
 
 /** Atomically reserve tickets; returns false if there aren't enough left. */
-async function reserveTier(tierId: number, quantity: number): Promise<boolean> {
+export async function reserveTier(tierId: number, quantity: number): Promise<boolean> {
   const rows = await db
     .update(ticketTiers)
     .set({ sold: sql`${ticketTiers.sold} + ${quantity}`, updatedAt: new Date() })
@@ -139,7 +139,7 @@ async function reserveTier(tierId: number, quantity: number): Promise<boolean> {
   return rows.length === 1;
 }
 
-async function releaseTier(tierId: number, quantity: number): Promise<void> {
+export async function releaseTier(tierId: number, quantity: number): Promise<void> {
   await db
     .update(ticketTiers)
     .set({ sold: sql`GREATEST(${ticketTiers.sold} - ${quantity}, 0)`, updatedAt: new Date() })

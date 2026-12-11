@@ -48,6 +48,10 @@
       "import": "./src/lib/checkin.ts",
       "types": "./src/lib/checkin.ts"
     },
+    "./box-office": {
+      "import": "./src/lib/box-office.ts",
+      "types": "./src/lib/box-office.ts"
+    },
     "./tickets": {
       "import": "./src/lib/tickets.ts",
       "types": "./src/lib/tickets.ts"
