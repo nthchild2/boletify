@@ -51,6 +51,12 @@ export function CheckInPanel({ eventId }: { eventId: number }) {
         <p className="mt-3 text-[12px] text-fg-muted">
           Funciona en el navegador del celular, sin instalar nada. También acepta lectores USB o Bluetooth.
         </p>
+        <Link
+          href={`/org/events/${eventId}/taquilla`}
+          className="mt-4 inline-flex w-full items-center justify-center rounded-md border border-border-strong px-5 py-3 font-body text-[15px] font-semibold text-fg transition hover:bg-surface-sunken"
+        >
+          Vender en taquilla
+        </Link>
       </div>
 
       <div className="rounded-lg border border-border bg-surface p-6">
