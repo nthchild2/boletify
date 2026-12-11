@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { trpc } from "../../../lib/trpc";
+import { PayoutsPanel } from "./payouts-panel";
 
 const label =
   "mb-2 block font-body text-[11px] font-semibold uppercase tracking-[0.06em] text-fg-muted";
@@ -193,6 +194,10 @@ export default function OrgSettingsPage() {
           </div>
         </form>
       )}
+
+      <Suspense fallback={null}>
+        <PayoutsPanel />
+      </Suspense>
     </div>
   );
 }

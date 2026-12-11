@@ -28,7 +28,7 @@ const FAQ = [
   },
   {
     q: "¿Cuánto cobra Boletify?",
-    a: "5% + $10 MXN por boleto vendido. Para boletos de $100 MXN o menos, se elimina el cargo fijo. Los eventos gratuitos no tienen costo. Consulta nuestra página de Precios para más detalles.",
+    a: "5% + $10 MXN por boleto vendido, nunca más del 7% del precio. Para boletos de $100 MXN o menos, se elimina el cargo fijo. Los eventos gratuitos no tienen costo. Consulta nuestra página de Precios para más detalles.",
   },
   {
     q: "¿Cuándo recibo mi pago como organizador?",

@@ -16,9 +16,9 @@
  * ("... WHERE status = 'pending'") and inventory is reserved with an atomic
  * "sold + n <= quantity" check.
  *
- * Payments are charged on the platform account for now ("separate charges and
- * transfers"); transfer_group = order number so organiser payouts can be
- * attached once Stripe Connect onboarding exists.
+ * Payments are charged on the platform account ("separate charges and
+ * transfers"); once an order is paid, connect.ts transfers the organiser's
+ * share to their Stripe Express account (transfer_group = order number).
  */
 
 import type Stripe from 'stripe';
@@ -31,6 +31,7 @@ import { generateOrderNumber, generateTicketNumber, signTicketQr } from './codes
 import { HOLD_MINUTES, holdCutoff, holdExpiresAt, releaseHolds } from './holds';
 import { getStripe } from './stripe';
 import { sendOrderConfirmation } from './tickets';
+import { payOrganiserSafely } from './connect';
 
 export { HOLD_MINUTES };
 export const MAX_TICKETS_PER_ORDER = 10;
@@ -446,6 +447,9 @@ export async function markOrderPaid(intent: Stripe.PaymentIntent): Promise<void>
   } catch (err) {
     console.error('[checkout] could not read processing fee', err);
   }
+
+  // Send the organiser their share (waits if they haven't finished Stripe onboarding).
+  await payOrganiserSafely(order.id);
 }
 
 async function recordPayment(
