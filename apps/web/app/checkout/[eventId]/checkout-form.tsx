@@ -9,7 +9,7 @@ import {
   useElements,
   useStripe,
 } from "@stripe/react-stripe-js";
-import { Routes, formatMxnPrice } from "@boletify/routes";
+import { Routes, formatMxnPrice, isTableTier, tableTierDetail } from "@boletify/routes";
 import type { CheckoutTier } from "@boletify/api/checkout";
 import { calculateOrderAmounts } from "@boletify/api/fees";
 import { BrutalButton } from "../../../components/brutal-glass";
@@ -55,10 +55,13 @@ export function CheckoutForm({
   event,
   publishableKey,
   paymentsReady,
+  promoterCode = null,
 }: {
   event: CheckoutEventView;
   publishableKey: string;
   paymentsReady: boolean;
+  /** RRPP code from the ?rp= link, credited on the order. */
+  promoterCode?: string | null;
 }) {
   const [quantities, setQuantities] = useState<Record<number, number>>({});
   const [buyerName, setBuyerName] = useState("");
@@ -130,6 +133,7 @@ export function CheckoutForm({
           .filter(([, quantity]) => quantity > 0)
           .map(([tierId, quantity]) => ({ tierId: Number(tierId), quantity })),
         promoCode: promo?.code ?? null,
+        promoterCode,
       });
       if (!result) return;
       setPending({
@@ -311,6 +315,11 @@ export function CheckoutForm({
                       <div className="font-display text-[20px] font-bold text-fg">
                         {tier.name}
                       </div>
+                      {isTableTier(tier) ? (
+                        <div className="text-body-sm text-fg-muted">
+                          {tableTierDetail(tier)} · el precio es el anticipo de la mesa
+                        </div>
+                      ) : null}
                       {tier.description ? (
                         <div className="text-body-sm text-fg-muted">
                           {tier.description}

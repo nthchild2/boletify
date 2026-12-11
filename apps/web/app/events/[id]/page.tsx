@@ -18,6 +18,7 @@ import {
   TicketArtifact,
 } from "../../../components/brutal-glass";
 import type { EventRecord } from "../../../lib/mock-data";
+import { promoterParam, withPromoter } from "../../../lib/promoter-link";
 
 // Event times are shown on a Mexico City clock (the server runs in UTC).
 function formatDate(dateStr: string | null): string {
@@ -147,10 +148,13 @@ async function fetchEvent(id: string, holdsReleased = false): Promise<EventRecor
 
 export default async function EventDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ rp?: string | string[] }>;
 }) {
   const { id } = await params;
+  const promoter = promoterParam((await searchParams).rp);
 
   const event = await fetchEvent(id);
   if (!event) {
@@ -220,7 +224,7 @@ export default async function EventDetailPage({
 
             <div className="mt-10 flex flex-wrap gap-4">
               {isSaleOpen({ label: event.status }) ? (
-                <BrutalButton href={Routes.CHECKOUT(event.id)} size="xl">
+                <BrutalButton href={withPromoter(Routes.CHECKOUT(event.id), promoter)} size="xl">
                   Comprar boletos
                 </BrutalButton>
               ) : (

@@ -50,6 +50,7 @@ export const ordersRouter = createTRPCRouter({
           .min(1)
           .max(20),
         promoCode: z.string().trim().max(40).nullish(),
+        promoterCode: z.string().trim().max(40).nullish(),
       }),
     )
     .mutation(async ({ input }) => {

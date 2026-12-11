@@ -54,6 +54,13 @@ const ticketTierSchema = z.object({
   maxPerOrder: z.number().int().positive().default(10),
   saleStartDate: z.date().optional(),
   saleEndDate: z.date().optional(),
+  // Tables (TBL-001): price is the deposit, one ticket per table.
+  kind: z.enum(['general', 'table']).default('general'),
+  seats: z.number().int().min(1).max(50).nullish(),
+  minimumSpend: z.number().int().min(0).nullish(),
+}).refine((t) => t.kind !== 'table' || (t.seats ?? 0) >= 1, {
+  message: 'Una mesa necesita el número de personas.',
+  path: ['seats'],
 });
 
 export const eventsRouter = createTRPCRouter({
