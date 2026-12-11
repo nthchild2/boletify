@@ -51,7 +51,7 @@ export default function TerminosPage() {
               <p className="mt-3">
                 Los organizadores son responsables de la veracidad de la información de sus
                 eventos, del cumplimiento de los mismos, y de las políticas de reembolso que
-                establezcan. Boletify cobra una comisión del 5% + $10 MXN por boleto vendido.
+                establezcan. Boletify cobra una comisión del 5% + $10 MXN por boleto vendido, con un tope del 7% del precio del boleto.
                 Los pagos se depositan vía Stripe Connect en un plazo de 7 días hábiles.
               </p>
             </div>

@@ -8,6 +8,23 @@ import {
   getProfileForUser,
   updateProfileForUser,
 } from "../lib/organiser-profile";
+import {
+  ConnectError,
+  getPayoutSettings,
+  payoutDashboardUrl,
+  refreshPayoutAccount,
+  startPayoutOnboarding,
+} from "../lib/connect";
+
+async function connectCall<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    if (err instanceof ConnectError)
+      throw new TRPCError({ code: err.code, message: err.message });
+    throw err;
+  }
+}
 
 export const organiserRouter = createTRPCRouter({
   profile: protectedProcedure.query(async ({ ctx }) => {
@@ -45,4 +62,23 @@ export const organiserRouter = createTRPCRouter({
         throw err;
       }
     }),
+
+  // PAY-005: payouts to the organiser's bank through Stripe Connect.
+  payouts: protectedProcedure.query(({ ctx }) =>
+    connectCall(() => getPayoutSettings(ctx.userId)),
+  ),
+
+  /** Returns the Stripe-hosted onboarding URL to redirect to. */
+  startPayoutOnboarding: protectedProcedure.mutation(async ({ ctx }) => ({
+    url: await connectCall(() => startPayoutOnboarding(ctx.userId)),
+  })),
+
+  /** Called when the organiser comes back from Stripe. */
+  refreshPayouts: protectedProcedure.mutation(({ ctx }) =>
+    connectCall(() => refreshPayoutAccount(ctx.userId)),
+  ),
+
+  payoutDashboard: protectedProcedure.mutation(async ({ ctx }) => ({
+    url: await connectCall(() => payoutDashboardUrl(ctx.userId)),
+  })),
 });

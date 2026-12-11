@@ -2,33 +2,45 @@ import { describe, expect, it } from 'vitest';
 import { allocateDiscount, calculateOrderAmounts, serviceFeePerTicket } from './fees';
 
 describe('serviceFeePerTicket', () => {
-  it('charges 5% + MXN 10 on tickets above MXN 100', () => {
-    expect(serviceFeePerTicket(33000)).toBe(1650 + 1000); // $330 -> $26.50
-    expect(serviceFeePerTicket(35000)).toBe(1750 + 1000); // $350 -> $27.50
+  it('charges 5% + MXN 10 on tickets above MXN 500', () => {
+    expect(serviceFeePerTicket(90000)).toBe(4500 + 1000); // $900 -> $55 (6.1%)
+    expect(serviceFeePerTicket(50000)).toBe(2500 + 1000); // $500 -> $35 (exactly 7%)
+  });
+
+  it('caps the fee at 7% of the price', () => {
+    expect(serviceFeePerTicket(33000)).toBe(2310); // $330 -> $23.10, not $26.50
+    expect(serviceFeePerTicket(35000)).toBe(2450); // $350 -> $24.50, not $27.50
+    expect(serviceFeePerTicket(10001)).toBe(700); // just above $100 -> 7%, not 5% + $10
+  });
+
+  it('never charges more than 7% at any price', () => {
+    for (let price = 1; price <= 200000; price += 37) {
+      expect(serviceFeePerTicket(price)).toBeLessThanOrEqual(Math.round(price * 0.07));
+    }
   });
 
   it('waives the flat MXN 10 at or below MXN 100', () => {
     expect(serviceFeePerTicket(8000)).toBe(400); // $80 -> $4
     expect(serviceFeePerTicket(10000)).toBe(500); // exactly $100 -> 5% only
-    expect(serviceFeePerTicket(10001)).toBe(500 + 1000); // just above -> flat applies
   });
 
   it('charges nothing for free tickets', () => {
     expect(serviceFeePerTicket(0)).toBe(0);
   });
 
-  it('rounds the percentage to whole cents', () => {
-    expect(serviceFeePerTicket(15999)).toBe(Math.round(15999 * 0.05) + 1000);
+  it('rounds to whole cents', () => {
+    expect(serviceFeePerTicket(15999)).toBe(Math.round(15999 * 0.07));
+    expect(serviceFeePerTicket(99999)).toBe(Math.round(99999 * 0.05) + 1000);
   });
 });
 
 describe('calculateOrderAmounts', () => {
-  it('matches the worked example in docs/04 (2 x $330)', () => {
+  it('2 x $330: 7% cap applies', () => {
     expect(calculateOrderAmounts([{ price: 33000, quantity: 2 }])).toEqual({
       subtotal: 66000,
       discount: 0,
-      serviceFee: 5300,
-      total: 71300,
+      serviceFee: 4620,
+      total: 70620,
       ticketCount: 2,
     });
   });
@@ -39,7 +51,8 @@ describe('calculateOrderAmounts', () => {
       { price: 35000, quantity: 3 },
       { price: 90000, quantity: 1 },
     ]);
-    expect(amounts).toEqual({ subtotal: 211000, discount: 0, serviceFee: 14550, total: 225550, ticketCount: 6 });
+    // 2 x $4 + 3 x $24.50 (capped) + 1 x $55
+    expect(amounts).toEqual({ subtotal: 211000, discount: 0, serviceFee: 13650, total: 224650, ticketCount: 6 });
   });
 
   it('ignores lines with zero or negative quantity', () => {
@@ -59,12 +72,12 @@ describe('calculateOrderAmounts', () => {
 
 describe('promo code discounts', () => {
   it('percentage: takes the % off every ticket and charges the fee on the discounted price', () => {
-    // 2 x $350 with 20% off -> 2 x $280; fee per ticket 5% of 280 + $10 = $24
+    // 2 x $350 with 20% off -> 2 x $280; fee per ticket 7% of 280 = $19.60
     expect(calculateOrderAmounts([{ price: 35000, quantity: 2 }], { type: 'percentage', value: 20 })).toEqual({
       subtotal: 70000,
       discount: 14000,
-      serviceFee: 4800,
-      total: 70000 - 14000 + 4800,
+      serviceFee: 3920,
+      total: 70000 - 14000 + 3920,
       ticketCount: 2,
     });
   });
@@ -84,12 +97,12 @@ describe('promo code discounts', () => {
   });
 
   it('flat: takes the amount off the order once (docs/02 § 9: AMIGOS50 -> MXN 50 off)', () => {
-    // 2 x $350 with $50 off -> $25 off each -> 2 x $325; fee 2 x ($16.25 + $10)
+    // 2 x $350 with $50 off -> $25 off each -> 2 x $325; fee 2 x 7% of 325 = 2 x $22.75
     expect(calculateOrderAmounts([{ price: 35000, quantity: 2 }], { type: 'flat', value: 5000 })).toEqual({
       subtotal: 70000,
       discount: 5000,
-      serviceFee: 2 * (1625 + 1000),
-      total: 70000 - 5000 + 2 * 2625,
+      serviceFee: 2 * 2275,
+      total: 70000 - 5000 + 2 * 2275,
       ticketCount: 2,
     });
   });

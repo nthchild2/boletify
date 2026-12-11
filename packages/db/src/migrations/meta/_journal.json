@@ -15,6 +15,13 @@
       "when": 1796102420743,
       "tag": "0001_users_email_verified",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796951617355,
+      "tag": "0002_organiser_payouts",
+      "breakpoints": true
     }
   ]
 }

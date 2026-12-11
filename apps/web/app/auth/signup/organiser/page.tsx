@@ -95,7 +95,7 @@ export default function OrganiserSignUpPage() {
             <div className="mt-8 space-y-4 text-body-sm text-fg-muted">
               <div className="flex items-start gap-3">
                 <span className="mt-0.5 text-primary">&#10003;</span>
-                <span>Comisión transparente: 5% + $10 MXN por boleto</span>
+                <span>Comisión transparente: 5% + $10 MXN por boleto, máximo 7%</span>
               </div>
               <div className="flex items-start gap-3">
                 <span className="mt-0.5 text-primary">&#10003;</span>

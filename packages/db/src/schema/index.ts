@@ -23,6 +23,10 @@ export const organiserProfiles = pgTable('organiser_profiles', {
   logoUrl: text('logo_url'),
   slug: text('slug').notNull().unique(), // for URLs like boletify.com/o/{slug}
   stripeConnectId: text('stripe_connect_id'), // Stripe Connect account ID
+  // Mirrors of the connected account, refreshed from Stripe (account.updated or
+  // when the organiser comes back from onboarding).
+  stripeDetailsSubmitted: boolean('stripe_details_submitted').notNull().default(false),
+  stripePayoutsEnabled: boolean('stripe_payouts_enabled').notNull().default(false),
   conektaClientId: text('conekta_client_id'), // Conekta client ID
   payoutBank_clabe: text('payout_bank_clabe'), // encrypted
   payoutBank_name: text('payout_bank_name'),
@@ -98,6 +102,11 @@ export const orders = pgTable('orders', {
   stripeSessionId: text('stripe_session_id'),
   promoCodeId: integer('promo_code_id'), // FK to promo codes
   discountAmount: integer('discount_amount').default(0),
+  // Organiser payout (Stripe Connect transfer) for a paid order:
+  // 'pending' (not sent yet) | 'sending' (transfer in flight) | 'sent'
+  organiserPayout: integer('organiser_payout'), // MXN cents sent to the organiser
+  payoutStatus: text('payout_status').notNull().default('pending'),
+  stripeTransferId: text('stripe_transfer_id'),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 }, (table) => ({

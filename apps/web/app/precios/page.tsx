@@ -24,9 +24,9 @@ export default function PreciosPage() {
             <div className="rounded-lg border border-border bg-surface/80 p-8 shadow-brick-sm">
               <div className="font-mono text-mono-sm uppercase text-fg-muted">Cargo por servicio</div>
               <div className="mt-3 font-display text-[48px] font-black text-primary">5%</div>
-              <div className="mt-1 font-mono text-mono-sm text-fg-muted">+ $10 MXN por boleto</div>
+              <div className="mt-1 font-mono text-mono-sm text-fg-muted">+ $10 MXN por boleto · tope de 7%</div>
               <p className="mt-4 text-body-sm text-fg-secondary">
-                Sobre el precio de venta. Para boletos de $100 MXN o menos, se elimina el cargo fijo.
+                Sobre el precio de venta y nunca más del 7%. Para boletos de $100 MXN o menos, se elimina el cargo fijo.
               </p>
             </div>
 
@@ -53,8 +53,9 @@ export default function PreciosPage() {
             <div className="font-mono text-mono-sm uppercase text-fg-muted">Ejemplo</div>
             <p className="mt-4 text-body-md leading-7 text-fg">
               Un boleto de <strong className="text-primary">$350 MXN</strong> tiene un cargo por servicio
-              de $27.50 (5% + $10). El comprador paga $377.50. El organizador recibe $350 menos la
-              comisión de procesamiento de Stripe. Sin sorpresas.
+              de $24.50 (5% + $10 sería $27.50, pero el tope es 7%). El comprador paga $374.50. El
+              organizador recibe $350 menos la comisión de procesamiento de Stripe, directo a su cuenta
+              bancaria. Sin sorpresas.
             </p>
           </div>
         </Container>

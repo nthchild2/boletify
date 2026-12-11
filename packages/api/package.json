@@ -60,6 +60,10 @@
       "import": "./src/lib/fees.ts",
       "types": "./src/lib/fees.ts"
     },
+    "./connect": {
+      "import": "./src/lib/connect.ts",
+      "types": "./src/lib/connect.ts"
+    },
     "./routers/auth": {
       "import": "./src/routers/auth.ts",
       "types": "./src/routers/auth.ts"

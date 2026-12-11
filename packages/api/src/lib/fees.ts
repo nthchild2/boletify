@@ -1,5 +1,6 @@
 /**
  * Buyer-facing fee calculation (docs/04-technical-architecture.md § 8.4).
+ * 5 % + MXN 10 per ticket, capped at 7 % of the ticket price.
  *
  * Pure and dependency-free so the checkout UI and the server compute the
  * exact same numbers. All amounts are MXN cents.
@@ -17,6 +18,8 @@
 export const SERVICE_FEE_PERCENT = 0.05; // 5 %
 export const SERVICE_FEE_FLAT = 1000; // MXN 10.00
 export const LOW_PRICE_THRESHOLD = 10000; // flat fee waived at or below MXN 100.00
+/** The fee never exceeds this share of the ticket price (Passline charges 7 %). */
+export const SERVICE_FEE_CAP_PERCENT = 0.07; // 7 %
 
 export type FeeLine = { price: number; quantity: number };
 
@@ -33,11 +36,16 @@ export type OrderAmounts = {
   ticketCount: number;
 };
 
-/** Service fee for one ticket: 5 % + MXN 10 (flat part waived for cheap tickets). */
+/**
+ * Service fee for one ticket: 5 % + MXN 10, never more than 7 % of the price.
+ * The flat part is waived for tickets of MXN 100 or less. In practice that is
+ * 5 % up to MXN 100, 7 % from MXN 100 to MXN 500 and 5 % + MXN 10 above.
+ */
 export function serviceFeePerTicket(price: number): number {
   if (price <= 0) return 0;
   const flat = price <= LOW_PRICE_THRESHOLD ? 0 : SERVICE_FEE_FLAT;
-  return Math.round(price * SERVICE_FEE_PERCENT) + flat;
+  const fee = Math.round(price * SERVICE_FEE_PERCENT) + flat;
+  return Math.min(fee, Math.round(price * SERVICE_FEE_CAP_PERCENT));
 }
 
 /** Discount per ticket (same order as `prices`). Sums to the order discount exactly. */
