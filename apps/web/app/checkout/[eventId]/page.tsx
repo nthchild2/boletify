@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getCheckoutEvent } from "@boletify/api/checkout";
 import { Container, PageShell, SiteNav } from "../../../components/brutal-glass";
 import { CheckoutForm, type CheckoutEventView } from "./checkout-form";
+import { promoterParam } from "../../../lib/promoter-link";
 
 export const dynamic = "force-dynamic";
 
@@ -21,10 +22,13 @@ function formatEventDate(date: Date): string {
 
 export default async function CheckoutPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ eventId: string }>;
+  searchParams: Promise<{ rp?: string | string[] }>;
 }) {
   const { eventId } = await params;
+  const promoterCode = promoterParam((await searchParams).rp);
   if (!/^\d+$/.test(eventId)) notFound();
 
   const event = await getCheckoutEvent(Number(eventId));
@@ -48,7 +52,12 @@ export default async function CheckoutPage({
       <SiteNav />
       <section className="border-t border-border py-12 md:py-20">
         <Container className="max-w-[1120px]">
-          <CheckoutForm event={view} publishableKey={publishableKey} paymentsReady={paymentsReady} />
+          <CheckoutForm
+            event={view}
+            publishableKey={publishableKey}
+            paymentsReady={paymentsReady}
+            promoterCode={promoterCode}
+          />
         </Container>
       </section>
     </PageShell>

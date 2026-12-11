@@ -61,3 +61,4 @@ export {
   hasEventTime,
   type EventDateInput,
 } from "./event-time";
+export { TIER_KINDS, isTableTier, tableTierDetail, type TierKind, type TierShape } from "./tables";

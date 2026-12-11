@@ -22,12 +22,23 @@ import {
   removeTeamMember,
   updateTeamMember,
 } from "../lib/team";
+import { PromoterError, addPromoter, getPromoterReport, updatePromoter } from "../lib/promoters";
 
 async function teamCall<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (err) {
     if (err instanceof TeamError)
+      throw new TRPCError({ code: err.code, message: err.message });
+    throw err;
+  }
+}
+
+async function promoterCall<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    if (err instanceof PromoterError)
       throw new TRPCError({ code: err.code, message: err.message });
     throw err;
   }
@@ -123,4 +134,29 @@ export const organiserRouter = createTRPCRouter({
     .mutation(({ ctx, input }) =>
       teamCall(() => removeTeamMember(ctx.userId, input.memberId)),
     ),
+
+  // RRPP-001: promoters with their own ?rp= link and commission.
+  promoters: protectedProcedure.query(({ ctx }) =>
+    promoterCall(() => getPromoterReport(ctx.userId)),
+  ),
+
+  addPromoter: protectedProcedure
+    .input(
+      z.object({
+        name: z.string().trim().min(2, "Escribe el nombre del RRPP.").max(80),
+        code: z.string().trim().max(20),
+        commissionPercent: z.number().int().min(0).max(50),
+      }),
+    )
+    .mutation(({ ctx, input }) => promoterCall(() => addPromoter(ctx.userId, input))),
+
+  updatePromoter: protectedProcedure
+    .input(
+      z.object({
+        id: z.number().int().positive(),
+        commissionPercent: z.number().int().min(0).max(50).optional(),
+        active: z.boolean().optional(),
+      }),
+    )
+    .mutation(({ ctx, input }) => promoterCall(() => updatePromoter(ctx.userId, input))),
 });

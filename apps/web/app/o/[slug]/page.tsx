@@ -3,10 +3,11 @@ import { notFound } from "next/navigation";
 import { getVenuePage } from "@boletify/api/venue-page";
 import { Container, Footer, PageShell, SiteNav } from "../../../components/brutal-glass";
 import { VenueEventList, brandStyle } from "../venue-events";
+import { promoterParam } from "../../../lib/promoter-link";
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ rp?: string | string[] }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
@@ -19,7 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /** ORG-006: the venue's own page, with its logo, cover and brand color. */
-export default async function VenuePage({ params }: Props) {
+export default async function VenuePage({ params, searchParams }: Props) {
   const { slug } = await params;
   const page = await getVenuePage(slug);
   if (!page) notFound();
@@ -57,7 +58,7 @@ export default async function VenuePage({ params }: Props) {
               Próximos eventos
             </h2>
             <div className="mt-4">
-              <VenueEventList events={page.events} />
+              <VenueEventList events={page.events} promoter={promoterParam((await searchParams).rp)} />
             </div>
           </section>
         </Container>

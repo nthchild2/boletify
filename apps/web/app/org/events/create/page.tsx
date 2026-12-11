@@ -13,6 +13,9 @@ interface TicketTierInput {
   quantity: string;
   saleStartDate: string;
   saleEndDate: string;
+  kind: "general" | "table";
+  seats: string; // tables: people per table
+  minimumSpend: string; // tables: consumo mínimo in MXN
 }
 
 const EMPTY_TIER: TicketTierInput = {
@@ -21,6 +24,9 @@ const EMPTY_TIER: TicketTierInput = {
   quantity: "",
   saleStartDate: "",
   saleEndDate: "",
+  kind: "general",
+  seats: "",
+  minimumSpend: "",
 };
 
 export default function CreateEventPage() {
@@ -99,6 +105,16 @@ export default function CreateEventPage() {
             name: tier.name,
             price: Math.round(parseFloat(tier.price) * 100), // MXN → centavos
             quantity: parseInt(tier.quantity, 10),
+            ...(tier.kind === "table"
+              ? {
+                  kind: "table" as const,
+                  seats: parseInt(tier.seats, 10) || 1,
+                  minimumSpend: tier.minimumSpend
+                    ? Math.round(parseFloat(tier.minimumSpend) * 100)
+                    : null,
+                  maxPerOrder: 1, // one table per purchase
+                }
+              : {}),
             // Sales open at the start of the first day and close at the
             // end of the last day, Mexico City time.
             saleStartDate:
@@ -322,7 +338,7 @@ export default function CreateEventPage() {
                       className="input-field"
                     />
                   </Field>
-                  <Field label="Precio MXN" required>
+                  <Field label={tier.kind === "table" ? "Anticipo MXN" : "Precio MXN"} required>
                     <input
                       type="number"
                       value={tier.price}
@@ -333,7 +349,7 @@ export default function CreateEventPage() {
                       className="input-field"
                     />
                   </Field>
-                  <Field label="Cantidad" required>
+                  <Field label={tier.kind === "table" ? "Mesas" : "Cantidad"} required>
                     <input
                       type="number"
                       value={tier.quantity}
@@ -343,6 +359,45 @@ export default function CreateEventPage() {
                       className="input-field"
                     />
                   </Field>
+                </div>
+
+                <div className="mt-3 grid grid-cols-3 gap-3">
+                  <Field label="Tipo">
+                    <select
+                      value={tier.kind}
+                      onChange={(e) => updateTier(i, "kind", e.target.value)}
+                      className="input-field"
+                    >
+                      <option value="general">Boleto por persona</option>
+                      <option value="table">Mesa</option>
+                    </select>
+                  </Field>
+                  {tier.kind === "table" ? (
+                    <>
+                      <Field label="Personas por mesa" required>
+                        <input
+                          type="number"
+                          value={tier.seats}
+                          onChange={(e) => updateTier(i, "seats", e.target.value)}
+                          placeholder="6"
+                          min="1"
+                          max="50"
+                          className="input-field"
+                        />
+                      </Field>
+                      <Field label="Consumo mínimo MXN">
+                        <input
+                          type="number"
+                          value={tier.minimumSpend}
+                          onChange={(e) => updateTier(i, "minimumSpend", e.target.value)}
+                          placeholder="3000"
+                          step="0.01"
+                          min="0"
+                          className="input-field"
+                        />
+                      </Field>
+                    </>
+                  ) : null}
                 </div>
 
                 <div className="mt-3 grid grid-cols-2 gap-3">

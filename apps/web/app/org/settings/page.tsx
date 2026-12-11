@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { trpc } from "../../../lib/trpc";
 import { PayoutsPanel } from "./payouts-panel";
+import { PromotersPanel } from "./promoters-panel";
 import { TeamPanel } from "./team-panel";
 import { WidgetPanel } from "./widget-panel";
 
@@ -247,6 +248,8 @@ export default function OrgSettingsPage() {
       <Suspense fallback={null}>
         <PayoutsPanel />
       </Suspense>
+
+      {profile ? <PromotersPanel slug={profile.slug} /> : null}
 
       <TeamPanel />
     </div>

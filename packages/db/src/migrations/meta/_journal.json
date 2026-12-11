@@ -36,6 +36,13 @@
       "when": 1796952022578,
       "tag": "0004_box_office",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796952229111,
+      "tag": "0005_tables_promoters",
+      "breakpoints": true
     }
   ]
 }

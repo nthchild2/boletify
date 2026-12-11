@@ -28,6 +28,7 @@ import { calculateOrderAmounts, type OrderAmounts } from './fees';
 import { toDiscount } from './promo';
 import { INVALID_CODE_MESSAGE, claimPromoUse, findUsablePromo, releasePromoUse } from './promo-codes';
 import { generateOrderNumber, generateTicketNumber, signTicketQr } from './codes';
+import { findPromoterForEvent } from './promoters';
 import { HOLD_MINUTES, holdCutoff, holdExpiresAt, releaseHolds } from './holds';
 import { getStripe } from './stripe';
 import { sendOrderConfirmation } from './tickets';
@@ -68,6 +69,10 @@ export type CheckoutTier = {
   available: number;
   maxPerOrder: number;
   onSale: boolean;
+  /** 'table': one ticket is one table (price is the deposit). */
+  kind: string;
+  seats: number | null;
+  minimumSpend: number | null;
 };
 
 export type CheckoutEvent = {
@@ -109,6 +114,9 @@ export async function getCheckoutEvent(eventId: number): Promise<CheckoutEvent |
     available: Math.max(tier.quantity - tier.sold, 0),
     maxPerOrder: Math.min(tier.maxPerOrder ?? MAX_TICKETS_PER_ORDER, MAX_TICKETS_PER_ORDER),
     onSale: eventUpcoming && tierOnSale(tier, now),
+    kind: tier.kind,
+    seats: tier.seats,
+    minimumSpend: tier.minimumSpend,
   }));
 
   return {
@@ -225,6 +233,8 @@ export type CheckoutInput = {
   items: Array<{ tierId: number; quantity: number }>;
   /** Optional promo code typed by the buyer (case-insensitive). */
   promoCode?: string | null;
+  /** Promoter (RRPP) code from the ?rp= link the buyer came in with. */
+  promoterCode?: string | null;
 };
 
 export type CheckoutResult = {
@@ -309,6 +319,8 @@ export async function createCheckout(input: CheckoutInput): Promise<CheckoutResu
     throw new CheckoutError('CONFLICT', INVALID_CODE_MESSAGE);
   }
 
+  const promoterId = await findPromoterForEvent(event.id, input.promoterCode).catch(() => null);
+
   let orderId: number | undefined;
   try {
     const orderNumber = generateOrderNumber();
@@ -328,6 +340,7 @@ export async function createCheckout(input: CheckoutInput): Promise<CheckoutResu
         promoCodeId: promo?.id ?? null,
         discountAmount: amounts.discount,
         paymentMethod: 'card',
+        promoterId,
       })
       .returning();
     orderId = order.id;

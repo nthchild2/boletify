@@ -1,4 +1,4 @@
-import { pgTable, serial, text, timestamp, integer, boolean, pgEnum, decimal, uuid, index } from 'drizzle-orm/pg-core';
+import { pgTable, serial, text, timestamp, integer, boolean, pgEnum, decimal, uuid, index, uniqueIndex } from 'drizzle-orm/pg-core';
 
 // Users table
 export const users = pgTable('users', {
@@ -90,11 +90,30 @@ export const ticketTiers = pgTable('ticket_tiers', {
   quantity: integer('quantity').notNull(), // total available
   sold: integer('sold').notNull().default(0),
   maxPerOrder: integer('max_per_order').default(10),
+  // 'general' (one ticket = one person) | 'table' (one ticket = one table:
+  // price is the deposit, seats is how many people, minimumSpend is the
+  // venue's consumo mínimo, settled at the venue).
+  kind: text('kind').notNull().default('general'),
+  seats: integer('seats'),
+  minimumSpend: integer('minimum_spend'), // MXN cents
   saleStartDate: timestamp('sale_start_date'),
   saleEndDate: timestamp('sale_end_date'),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 });
+
+// Promoters (RRPP): people who sell with their own link and earn a commission.
+export const promoters = pgTable('promoters', {
+  id: serial('id').primaryKey(),
+  organiserId: integer('organiser_id').notNull().references(() => organiserProfiles.id),
+  name: text('name').notNull(),
+  code: text('code').notNull(), // uppercase, used as ?rp=CODE
+  commissionPercent: integer('commission_percent').notNull().default(10), // of ticket revenue
+  active: boolean('active').notNull().default(true),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+}, (table) => ({
+  organiserCodeIdx: uniqueIndex('promoters_organiser_code_idx').on(table.organiserId, table.code),
+}));
 
 // Orders table
 export const orders = pgTable('orders', {
@@ -127,12 +146,14 @@ export const orders = pgTable('orders', {
   // money taken at the venue, so payoutStatus is 'none').
   channel: text('channel').notNull().default('online'),
   soldByUserId: integer('sold_by_user_id').references(() => users.id), // door seller
+  promoterId: integer('promoter_id').references(() => promoters.id), // RRPP link (?rp=CODE)
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 }, (table) => ({
   eventIdx: index('orders_event_id_idx').on(table.eventId),
   buyerIdx: index('orders_buyer_email_idx').on(table.buyerEmail),
   statusIdx: index('orders_status_idx').on(table.status),
+  promoterIdx: index('orders_promoter_id_idx').on(table.promoterId),
 }));
 
 // Tickets table (individual tickets per order)
@@ -227,5 +248,6 @@ export type Order = typeof orders.$inferSelect;
 export type Ticket = typeof tickets.$inferSelect;
 export type Payment = typeof payments.$inferSelect;
 export type PromoCode = typeof promoCodes.$inferSelect;
+export type Promoter = typeof promoters.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
 export type Account = typeof accounts.$inferSelect;
